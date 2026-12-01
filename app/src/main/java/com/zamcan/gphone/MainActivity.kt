@@ -25,6 +25,9 @@ class MainActivity : ComponentActivity() {
  private var sims by mutableStateOf<List<SubscriptionInfo>>(emptyList())
  private var contacts by mutableStateOf<List<Pair<String,String>>>(emptyList())
  private var notice by mutableStateOf("")
+ private var photoNumber:String?=null
+ private val photoPicker=registerForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)notice=if(CallerPhotos.save(this,photoNumber,uri)) "Caller image saved" else "Unable to save image"}
+ private fun choosePhoto(number:String?){photoNumber=number;photoPicker.launch("image/*")}
  private var history by mutableStateOf<List<String>>(emptyList())
  private val prefs by lazy { getSharedPreferences("activity", MODE_PRIVATE) }
  private fun record(label:String) { history=(listOf(label)+history).take(50); prefs.edit().putString("history",org.json.JSONArray(history).toString()).apply() }
@@ -72,9 +75,11 @@ class MainActivity : ComponentActivity() {
        listOf("123","456","789","*0#").forEach { line -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){line.forEach { digit -> SculptedKey(digit.toString(),{number+=digit}) }}}
        Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){Button(onClick={dial(number)}){Text("Call")};OutlinedButton(onClick={number=number.dropLast(1)}){Text("Delete")}}
       } else if(tab=="Contacts") {
+       OutlinedButton(onClick={choosePhoto(null)}){Text("Default caller image")}
+       TextButton(onClick={CallerPhotos.remove(this@MainActivity,null);notice="Default image removed"}){Text("Remove default image")}
        if(checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED) Button(onClick={permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS))}){Text("Allow contacts")}
        OutlinedTextField(query,{query=it},label={Text("Search contacts")},modifier=Modifier.fillMaxWidth())
-       LazyColumn{items(contacts.filter{it.first.contains(query,true)||it.second.contains(query)}){c -> TextButton(onClick={number=c.second;tab="Keypad"}){Text(c.first+" · "+c.second)}}}
+       LazyColumn{items(contacts.filter{it.first.contains(query,true)||it.second.contains(query)}){c -> Column { TextButton(onClick={number=c.second;tab="Keypad"}){Text(c.first+" · "+c.second)};Row{TextButton(onClick={choosePhoto(c.second)}){Text("Caller image")};TextButton(onClick={CallerPhotos.remove(this@MainActivity,c.second);notice="Contact image removed"}){Text("Reset")}} }}}
       } else {
        Text("Recent calls",style=MaterialTheme.typography.titleLarge)
        Text("System call history is not accessible in this utility build.")
