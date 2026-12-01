@@ -15,6 +15,8 @@ for country in xml.getroot().findall("country"):
         for gsm in provider.findall("gsm"):
             for net in gsm.findall("network-id"):
                 network = net.get("mcc") + net.get("mnc")
+                if country.get("code") == "mx" and network == "33402" and name == "Telcel":
+                    network = "334020"  # ITU E.212 assignment
                 key = (country.get("code"), network)
                 providers[key].add(name)
                 for tag, label in [("balance-check", "Balance enquiry"), ("msisdn-query", "My phone number")]:
@@ -23,6 +25,9 @@ for country in xml.getroot().findall("country"):
                             queries[key + (label,)].add(code.text)
 rows = []
 for (iso, network, label), codes in sorted(queries.items()):
+    # Nigeria's regulator replaced operator-specific balance codes with *310#.
+    if iso == "ng" and label == "Balance enquiry":
+        continue
     names = providers[iso, network]
     if len(names) == 1 and len(codes) == 1:
         rows.append([label, next(iter(names))+" · Account", next(iter(codes)), iso, network, source, "query"])
