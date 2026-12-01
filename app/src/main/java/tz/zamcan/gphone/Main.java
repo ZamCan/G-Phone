@@ -1,4 +1,5 @@
 package tz.zamcan.gphone;
+import com.zamcan.gphone.R;
 
 import android.Manifest.permission;
 import android.app.*;
@@ -43,24 +44,49 @@ public class Main extends Surface {
     TelecomManager phone(){return getSystemService(TelecomManager.class);}
     boolean granted(String p){return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;}
     void ask(String p,int id){requestPermissions(new String[]{p},id);}
-    void draw(){generation++;sims.detachNetwork();if(!tab.equals("G Dials"))sims.stop();page();LinearLayout head=row(root);TextView brand=label("G Phone",17);brand.setTypeface(null,1);head.addView(brand,new LinearLayout.LayoutParams(0,-2,2));button(head,"Settings",()->settings(),false);
-        title(tab);
-        LinearLayout body=column(); root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+    void draw(){generation++;sims.detachNetwork();if(!tab.equals("G Dials"))sims.stop();page();
+        LinearLayout head=row(root);
+        TextView brand=label("G Phone",23);brand.setTypeface(null,1);
+        android.graphics.drawable.Drawable mark=getDrawable(R.drawable.phone);
+        mark.setBounds(0,0,dp(32),dp(32));brand.setCompoundDrawables(mark,null,null,null);brand.setCompoundDrawablePadding(dp(10));
+        head.addView(brand,new LinearLayout.LayoutParams(0,dp(54),1));
+        Button menu=button(head,"⋮",this::settings,false);
+        menu.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
+        menu.setContentDescription("Phone settings");
+        if(!tab.equals("Keypad"))title(tab);
+        LinearLayout body=column();
+        root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         if(tab.equals("Keypad"))pad(body);else if(tab.equals("G Dials"))sims.render(body);else directory(body);
-        LinearLayout nav=row(root);for(String n:tabs){Button b=button(nav,n,()->{tab=n;query="";draw();},n.equals(tab));b.setTextSize(12);}
+
+        LinearLayout nav=row(root);nav.setBackground(tile(0xff152022,19));
+        int[] icons={android.R.drawable.ic_dialog_dialer,android.R.drawable.ic_menu_recent_history,
+            android.R.drawable.ic_menu_myplaces,R.drawable.phone,android.R.drawable.btn_star_big_off};
+        for(int i=0;i<tabs.length;i++){
+            String destination=tabs[i];
+            boolean selected=destination.equals(tab);
+            Button item=button(nav,destination,()->{tab=destination;query="";draw();},false);
+            item.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            item.setElevation(0);item.setTextSize(10);item.setTextColor(selected?teal:muted);
+            item.setGravity(Gravity.CENTER);item.setSelected(selected);
+            item.getLayoutParams().height=dp(56);
+            icon(item,icons[i],selected?teal:muted,20);
+        }
     }
     void pad(LinearLayout body){
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);body.addView(scroll,-1,-1);
         LinearLayout p=column();p.setGravity(Gravity.CENTER_VERTICAL);scroll.addView(p);
-        entry=new EditText(this);entry.setSingleLine();entry.setGravity(17);entry.setTextSize(32);entry.setInputType(3);entry.setShowSoftInputOnFocus(false);entry.setHint("Phone number");entry.setText(digits);entry.setSelection(entry.length());p.addView(entry);
+        entry=new EditText(this);entry.setSingleLine();entry.setGravity(17);entry.setTextSize(32);entry.setInputType(3);entry.setShowSoftInputOnFocus(false);entry.setHint("Phone number");input(entry);entry.setBackgroundColor(android.graphics.Color.TRANSPARENT);entry.setText(digits);entry.setSelection(entry.length());p.addView(entry);
         watch(entry,s->digits=s);String[] letters={"","ABC","DEF","GHI","JKL","MNO","PQRS","TUV","WXYZ","","＋",""};
         String keys="123456789*0#";for(int i=0;i<4;i++){LinearLayout r=row(p);for(int j=0;j<3;j++){int k=i*3+j;String key=keys.substring(k,k+1);
             Button b=button(r,key,()->insert(key),false);
             android.text.SpannableString caption=new android.text.SpannableString(key+(letters[k].isEmpty()?"":"\n"+letters[k]));
             if(caption.length()>1)caption.setSpan(new android.text.style.AbsoluteSizeSpan(11,true),2,caption.length(),0);
             b.setTextSize(24);b.setText(caption);b.setGravity(Gravity.CENTER);b.setIncludeFontPadding(false);
-            b.getLayoutParams().height=dp(58);b.setContentDescription(key+" "+letters[k]);if(key.equals("0"))b.setOnLongClickListener(v->{insert("+");return true;});}}
-        LinearLayout actions=row(p);button(actions,"Save",()->saveDialog(digits),false);button(actions,"Call",()->call(),true);
+            b.getLayoutParams().height=dp(64);
+            ((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(dp(5),dp(4),dp(5),dp(5));b.setContentDescription(key+" "+letters[k]);if(key.equals("0"))b.setOnLongClickListener(v->{insert("+");return true;});}}
+        LinearLayout actions=row(p);button(actions,"Save",()->saveDialog(digits),false);Button dial=button(actions,"Call",this::call,true);dial.getLayoutParams().height=dp(58);
+        ((LinearLayout.LayoutParams)dial.getLayoutParams()).weight=1.8f;
+        dial.setBackground(tile(teal,30));icon(dial,android.R.drawable.ic_menu_call,0xff041911,21);
         Button del=button(actions,"Delete",()->{int a=entry.getSelectionStart(),b=entry.getSelectionEnd();if(a>=0&&b>=0)entry.getText().delete(a==b?Math.max(0,a-1):Math.min(a,b),Math.max(a,b));},false);
         del.setOnLongClickListener(v->{entry.setText("");return true;});
         if(!getPackageName().equals(phone().getDefaultDialerPackage()))button(p,"Set up incoming calls",()->settings(),false);
@@ -99,7 +125,7 @@ public class Main extends Surface {
             catch(Exception e){message="Unable to read or write the favorites file";}final String status=message;runOnUiThread(()->{if(!isDestroyed()){toast(status);draw();}});});}if(id==8&&result==RESULT_OK&&Build.VERSION.SDK_INT>=33&&!granted(permission.POST_NOTIFICATIONS))ask(permission.POST_NOTIFICATIONS,5);}
     void directory(LinearLayout body){String pageName=tab;String perm=tab.equals("Recents")?permission.READ_CALL_LOG:tab.equals("Contacts")?permission.READ_CONTACTS:null;
         if(perm!=null&&!granted(perm)){body.addView(label(tab.equals("Contacts")?"Allow contacts access to find and call people.":"Set G Phone as your default phone and allow call history access.",16));button(body,"Allow access",()->ask(perm,3),true);if(tab.equals("Recents"))button(body,"Default phone settings",()->settings(),false);return;}
-        EditText search=new EditText(this);search.setSingleLine();search.setHint("Search "+tab.toLowerCase(Locale.ROOT));search.setText(query);body.addView(search);
+        EditText search=new EditText(this);search.setSingleLine();search.setHint("Search "+tab.toLowerCase(Locale.ROOT));search.setText(query);input(search);body.addView(search);
         if(tab.equals("Favorites"))button(body,"Add number or service code",()->saveDialog(""),false);
         list=new ListView(this);body.addView(list,new LinearLayout.LayoutParams(-1,0,1));TextView empty=label("No entries",16);body.addView(empty);list.setEmptyView(empty);items=new ArrayList<>();filter();
         watch(search,s->{query=s;filter();});

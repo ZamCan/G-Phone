@@ -107,12 +107,16 @@ final class SimDirectory {
         String region=iso.isEmpty()?"Country unavailable":new Locale("",iso).getDisplayCountry();
         CharSequence carrier=sim.getCarrierName();
         String carrierName=carrier==null||carrier.toString().trim().isEmpty()?operators.getOrDefault(iso+"/"+operator,slot(sim)):carrier.toString();
-        TextView heading=app.label(carrierName,21);heading.setTypeface(null,1);body.addView(heading);
-        body.addView(app.label(slot(sim)+(iso.isEmpty()?"":" · "+region),14));
-        TextView status=app.label("",15);status.setTextColor(app.teal);body.addView(status);
+        LinearLayout carrierCard=app.column();
+        carrierCard.setBackground(app.tile(app.pale,19));
+        carrierCard.setPadding(app.dp(14),app.dp(6),app.dp(14),app.dp(6));
+        body.addView(carrierCard,-1,-2);
+        TextView heading=app.label(carrierName,21);heading.setTypeface(null,1);carrierCard.addView(heading);
+        carrierCard.addView(app.label(slot(sim)+(iso.isEmpty()?"":" · "+region),14));
+        TextView status=app.label("",15);status.setTextColor(app.teal);carrierCard.addView(status);
         observeNetwork(line,status);
         LinearLayout actions=app.row(body);app.button(actions,"Refresh",()->app.draw(),false);app.button(actions,"Add service",()->add(sim),false);
-        EditText search=new EditText(app);search.setSingleLine();search.setHint("Search this SIM’s services");search.setText(app.query);body.addView(search);
+        EditText search=new EditText(app);search.setSingleLine();search.setHint("Search this SIM’s services");search.setText(app.query);app.input(search);body.addView(search);
         ListView list=new ListView(app);body.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         TextView empty=app.label("No matching services. Add a code supplied by your operator.",16);body.addView(empty);list.setEmptyView(empty);
         List<String[]> available=new ArrayList<>();for(String[] r:catalog)
@@ -129,15 +133,8 @@ final class SimDirectory {
                 if(group.equals("Airtime credit")||group.equals("Data")||group.equals("Bundles")||group.equals("Balance"))group="Airtime & data";
                 groups.computeIfAbsent(group,k->new ArrayList<>()).add(row);
             }
-            List<String[]> entries=new ArrayList<>();
-            for(Map.Entry<String,List<String[]>> group:groups.entrySet()){
-                entries.add(new String[]{group.getKey()});
-                group.getValue().sort((x,y)->x[0].compareToIgnoreCase(y[0]));
-                entries.addAll(group.getValue());
-            }
-            list.setAdapter(new ServiceCards(app,entries));
-            list.setOnItemClickListener((p,v,i,id)->{String[] entry=entries.get(i);if(entry.length>1)launch(key,entry);});
-            list.setOnItemLongClickListener((p,v,i,id)->{String[] entry=entries.get(i);if(entry.length>1)details(sim,key,entry);return true;});
+            list.setAdapter(new ServiceCards(app,groups,
+                entry->launch(key,entry),entry->details(sim,key,entry)));
         };
         filter.run();app.watch(search,q->{app.query=q;filter.run();});
     }

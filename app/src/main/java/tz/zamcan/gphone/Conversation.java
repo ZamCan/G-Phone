@@ -15,13 +15,22 @@ public class Conversation extends Surface{
     void draw(){Call c=Line.current();if(c==null){finish();return;}page();
         Line svc=Line.service;int state=c.getState();String status=state==Call.STATE_RINGING?"Incoming call":state==Call.STATE_ACTIVE?"Connected":state==Call.STATE_HOLDING?"On hold":state==Call.STATE_DISCONNECTED?"Call ended":"Calling";
         boolean incoming=state==Call.STATE_RINGING;
-        ScrollView scroll=new ScrollView(this);root.addView(scroll,-1,-1);LinearLayout body=column();scroll.addView(body);
-        body.addView(new CallPortrait(this,Line.address(c),Line.name(c),incoming,incoming||state==Call.STATE_DIALING||state==Call.STATE_CONNECTING),-1,dp(164));
-        body.addView(label(status,17));body.addView(label(Line.name(c),30));
+        teal=highlight(Style.get(this,incoming?"ringTheme":"callTheme",Style.themes.length));
+        root.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{mix(0xff071415,teal,.21f),0xff0a1517,0xff070f11}));
+        if(svc==null){finish();return;}
+        ScrollView scroll=new ScrollView(this);root.addView(scroll,-1,-1);LinearLayout body=column();scroll.setFillViewport(true);scroll.addView(body);
+        body.setGravity(Gravity.CENTER_HORIZONTAL);
+        body.addView(new CallPortrait(this,Line.address(c),Line.name(c),incoming,incoming||state==Call.STATE_DIALING||state==Call.STATE_CONNECTING),-1,dp(incoming?286:150));
+        TextView caller=label(Line.name(c),32);
+        caller.setGravity(Gravity.CENTER);caller.setTypeface(null,android.graphics.Typeface.BOLD);
+        body.addView(caller);
+        TextView stateLabel=label(status,17);stateLabel.setTextColor(muted);body.addView(stateLabel);
         if(!Line.address(c).equals(Line.name(c)))body.addView(label(Line.address(c),18));
-        if(state==Call.STATE_RINGING){CallActions.add(this,body,true,()->c.answer(0),()->c.reject(false,null));return;}
+        if(incoming){body.addView(new Space(this),new LinearLayout.LayoutParams(1,dp(20),1));CallActions.add(this,body,true,()->c.answer(0),()->c.reject(false,null));return;}
         if(state==Call.STATE_SELECT_PHONE_ACCOUNT){List<PhoneAccountHandle> a=getSystemService(TelecomManager.class).getCallCapablePhoneAccounts();if(a!=null)for(PhoneAccountHandle h:a){PhoneAccount acc=getSystemService(TelecomManager.class).getPhoneAccount(h);button(body,acc==null?"Calling SIM":String.valueOf(acc.getLabel()),()->c.phoneAccountSelected(h,false),false);}}
-        if(state==Call.STATE_ACTIVE){Chronometer time=new Chronometer(this);long connected=c.getDetails().getConnectTimeMillis();if(connected>0){time.setBase(SystemClock.elapsedRealtime()-Math.max(0,System.currentTimeMillis()-connected));time.start();body.addView(time);}}
+        if(state==Call.STATE_ACTIVE){Chronometer time=new Chronometer(this);long connected=c.getDetails().getConnectTimeMillis();if(connected>0){time.setBase(SystemClock.elapsedRealtime()-Math.max(0,System.currentTimeMillis()-connected));time.setTextColor(muted);time.setTextSize(17);time.start();body.addView(time);}}
         CallAudioState audio=svc.getCallAudioState();
         if(audio!=null){
             LinearLayout sound=row(body);
@@ -32,10 +41,11 @@ public class Conversation extends Surface{
                     else if((audio.getSupportedRouteMask()&CallAudioState.ROUTE_WIRED_OR_EARPIECE)!=0)svc.setAudioRoute(CallAudioState.ROUTE_WIRED_OR_EARPIECE);
                     else routes(svc,audio);},speaker);
             }
-            tool(sound,"Audio","audio",()->routes(svc,audio),false);
+            tool(sound,"Keypad","keys",()->{keypad=!keypad;draw();},keypad);
         }
         LinearLayout controls=row(body);
-        tool(controls,"Keypad","keys",()->{keypad=!keypad;draw();},keypad);
+        if(audio!=null)tool(controls,"Audio","audio",()->routes(svc,audio),false);
+        else tool(controls,"Keypad","keys",()->{keypad=!keypad;draw();},keypad);
         if(state==Call.STATE_ACTIVE && c.getDetails().can(Call.Details.CAPABILITY_HOLD))
             tool(controls,"Hold","pause",()->c.hold(),false);
         if(svc.canAddCall())tool(controls,"Add call","add",()->startActivity(new android.content.Intent(this,Main.class)),false);
@@ -51,7 +61,7 @@ public class Conversation extends Surface{
     void tool(LinearLayout parent,String name,String icon,Runnable action,boolean on){
         Button b=button(parent,name,action,on);
         int id=getResources().getIdentifier("call_"+icon,"drawable",getPackageName());
-        if(id!=0){android.graphics.drawable.Drawable d=getDrawable(id).mutate();d.setTint(on?white:teal);d.setBounds(0,0,dp(22),dp(22));b.setCompoundDrawables(null,d,null,null);b.setGravity(Gravity.CENTER);b.setPadding(0,dp(8),0,dp(4));b.getLayoutParams().height=dp(64);}
+        if(id!=0){android.graphics.drawable.Drawable d=getDrawable(id).mutate();d.setTint(on?0xff041911:ink);d.setBounds(0,0,dp(22),dp(22));b.setCompoundDrawables(null,d,null,null);b.setGravity(Gravity.CENTER);b.setPadding(0,dp(8),0,dp(4));b.getLayoutParams().height=dp(73);}
     }
     void routes(Line svc,CallAudioState audio){List<String> names=new ArrayList<>();List<Integer> ids=new ArrayList<>();int[] routes={1,2,4,8};String[] labels={"Earpiece","Bluetooth","Wired headset","Speaker"};for(int i=0;i<routes.length;i++)if((audio.getSupportedRouteMask()&routes[i])!=0){names.add(labels[i]);ids.add(routes[i]);}
         new AlertDialog.Builder(this).setTitle("Call audio").setItems(names.toArray(new String[0]),(d,i)->svc.setAudioRoute(ids.get(i))).show();}
