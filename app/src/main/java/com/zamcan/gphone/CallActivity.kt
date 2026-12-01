@@ -1,0 +1,60 @@
+package com.zamcan.gphone
+
+import android.os.Bundle
+import android.telecom.Call
+import android.telecom.CallAudioState
+import android.telecom.VideoProfile
+import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+class CallActivity: ComponentActivity() {
+ override fun onCreate(savedInstanceState:Bundle?) {
+  super.onCreate(savedInstanceState)
+  setContent {
+   val calls by GCallService.calls
+   val revision by GCallService.revision
+   val audio by GCallService.audio
+   val call=remember(calls,revision){calls.firstOrNull{it.state==Call.STATE_RINGING} ?: calls.firstOrNull{it.state==Call.STATE_ACTIVE} ?: calls.firstOrNull()}
+   var keypad by remember { mutableStateOf(false) }
+   var theme by remember { mutableStateOf(false) }
+   MaterialTheme(colorScheme=if(theme) lightColorScheme(primary=Color(0xFF176B58)) else darkColorScheme()) {
+    Surface(Modifier.fillMaxSize()) {
+     Column(Modifier.fillMaxSize().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
+      Text("G Phone",style=MaterialTheme.typography.titleMedium)
+      Text(call?.details?.handle?.schemeSpecificPart ?: "Unknown caller",style=MaterialTheme.typography.headlineMedium)
+      Text(when(call?.state){Call.STATE_RINGING->"Incoming call";Call.STATE_ACTIVE->"Connected";Call.STATE_HOLDING->"On hold";Call.STATE_DIALING->"Calling";else->"Call"})
+      if(call==null) { Button(onClick={finish()}){Text("Close")} }
+      else {
+       if(call.state==Call.STATE_RINGING) Button(onClick={call.answer(VideoProfile.STATE_AUDIO_ONLY)}){Text("Answer")}
+       else {
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+         FilterChip(selected=audio?.isMuted==true,onClick={GCallService.active?.setMuted(audio?.isMuted!=true)},label={Text("Mute")})
+         FilterChip(selected=audio?.route==CallAudioState.ROUTE_SPEAKER,onClick={GCallService.active?.speaker(audio?.route!=CallAudioState.ROUTE_SPEAKER)},label={Text("Speaker")})
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+         OutlinedButton(onClick={keypad=!keypad}){Text("Keypad")}
+         OutlinedButton(enabled=call.state==Call.STATE_HOLDING || call.details.can(Call.Details.CAPABILITY_HOLD),onClick={if(call.state==Call.STATE_HOLDING)call.unhold() else call.hold()}){Text(if(call.state==Call.STATE_HOLDING)"Resume" else "Hold")}
+        }
+        OutlinedButton(onClick={startActivity(Intent(this@CallActivity,MainActivity::class.java))}){Text("Add call")}
+        Button(enabled=call.conferenceableCalls.isNotEmpty() || call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE),onClick={val other=call.conferenceableCalls.firstOrNull();if(other!=null)call.conference(other) else call.mergeConference()}){Text("Merge calls")}
+        if(call.details.can(Call.Details.CAPABILITY_SWAP_CONFERENCE)) OutlinedButton(onClick={call.swapConference()}){Text("Swap")}
+        call.children.forEach { child -> Text(child.details.handle?.schemeSpecificPart ?: "Conference participant") }
+        if(keypad) listOf("123","456","789","*0#").forEach { line -> Row { line.forEach { digit -> TextButton(onClick={call.playDtmfTone(digit);android.os.Handler(mainLooper).postDelayed({call.stopDtmfTone()},150)}){Text(digit.toString())} } } }
+       }
+       Button(colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E)),onClick={if(call.state==Call.STATE_RINGING)call.reject(false,null) else call.disconnect()}){Text(if(call.state==Call.STATE_RINGING)"Decline" else "End call")}
+      }
+      TextButton(onClick={theme=!theme}){Text("Change appearance")}
+     }
+    }
+   }
+  }
+ }
+}
