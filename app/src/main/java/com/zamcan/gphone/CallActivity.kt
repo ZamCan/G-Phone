@@ -22,16 +22,18 @@ import androidx.compose.ui.unit.dp
 class CallActivity: ComponentActivity() {
  override fun onCreate(savedInstanceState:Bundle?) {
   super.onCreate(savedInstanceState)
+  GThemes.load(this)
   setContent {
    val calls by GCallService.calls
    val revision by GCallService.revision
    val audio by GCallService.audio
    val call=remember(calls,revision){calls.firstOrNull{it.state==Call.STATE_RINGING} ?: calls.firstOrNull{it.state==Call.STATE_ACTIVE} ?: calls.firstOrNull()}
    var keypad by remember { mutableStateOf(false) }
-   var theme by remember { mutableStateOf(false) }
-   MaterialTheme(colorScheme=if(theme) lightColorScheme(primary=Color(0xFF176B58)) else darkColorScheme()) {
+   val palette=GThemes.all[GThemes.index.value]
+   val theme=palette.name=="Pearl" || palette.name=="Arctic"
+   MaterialTheme(colorScheme=if(theme) lightColorScheme(primary=palette.base) else darkColorScheme(primary=palette.shine)) {
     Surface(Modifier.fillMaxSize(), color=Color.Transparent) {
-     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(theme) listOf(Color(0xFFEAF7F2),Color(0xFFFFFFFF)) else listOf(Color(0xFF25443E),Color(0xFF101C1A)))).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
+     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(theme) listOf(palette.shine,Color.White) else listOf(palette.base,Color(0xFF101C1A)))).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
       Text("G Phone",style=MaterialTheme.typography.titleMedium)
       Surface(Modifier.size(88.dp).shadow(8.dp,CircleShape),shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer){Box(contentAlignment=Alignment.Center){Text(call?.details?.handle?.schemeSpecificPart?.takeLast(2) ?: "G",style=MaterialTheme.typography.headlineLarge)}}
       Text(call?.details?.handle?.schemeSpecificPart ?: "Unknown caller",style=MaterialTheme.typography.headlineMedium)
@@ -62,7 +64,7 @@ class CallActivity: ComponentActivity() {
        }
        Button(colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E)),onClick={if(call.state==Call.STATE_RINGING)call.reject(false,null) else call.disconnect()}){Text(if(call.state==Call.STATE_RINGING)"Decline" else "End call")}
       }
-      TextButton(onClick={theme=!theme}){Text("Change appearance")}
+      ThemePicker(this@CallActivity)
      }
     }
    }
