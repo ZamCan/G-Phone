@@ -8,6 +8,10 @@ import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -26,9 +30,10 @@ class CallActivity: ComponentActivity() {
    var keypad by remember { mutableStateOf(false) }
    var theme by remember { mutableStateOf(false) }
    MaterialTheme(colorScheme=if(theme) lightColorScheme(primary=Color(0xFF176B58)) else darkColorScheme()) {
-    Surface(Modifier.fillMaxSize()) {
-     Column(Modifier.fillMaxSize().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
+    Surface(Modifier.fillMaxSize(), color=Color.Transparent) {
+     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(theme) listOf(Color(0xFFEAF7F2),Color(0xFFFFFFFF)) else listOf(Color(0xFF25443E),Color(0xFF101C1A)))).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
       Text("G Phone",style=MaterialTheme.typography.titleMedium)
+      Surface(Modifier.size(88.dp).shadow(8.dp,CircleShape),shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer){Box(contentAlignment=Alignment.Center){Text(call?.details?.handle?.schemeSpecificPart?.takeLast(2) ?: "G",style=MaterialTheme.typography.headlineLarge)}}
       Text(call?.details?.handle?.schemeSpecificPart ?: "Unknown caller",style=MaterialTheme.typography.headlineMedium)
       Text(when(call?.state){Call.STATE_RINGING->"Incoming call";Call.STATE_ACTIVE->"Connected";Call.STATE_HOLDING->"On hold";Call.STATE_DIALING->"Calling";else->"Call"})
       if(call==null) { Button(onClick={finish()}){Text("Close")} }
@@ -43,9 +48,15 @@ class CallActivity: ComponentActivity() {
          OutlinedButton(onClick={keypad=!keypad}){Text("Keypad")}
          OutlinedButton(enabled=call.state==Call.STATE_HOLDING || call.details.can(Call.Details.CAPABILITY_HOLD),onClick={if(call.state==Call.STATE_HOLDING)call.unhold() else call.hold()}){Text(if(call.state==Call.STATE_HOLDING)"Resume" else "Hold")}
         }
-        OutlinedButton(onClick={startActivity(Intent(this@CallActivity,MainActivity::class.java))}){Text("Add call")}
+        val held=calls.firstOrNull{it.state==Call.STATE_HOLDING}
+        val multi=calls.count{it.state!=Call.STATE_DISCONNECTED && it.parent==null}>1
+        if(!multi) OutlinedButton(onClick={startActivity(Intent(this@CallActivity,MainActivity::class.java))}){Text("Add call")}
+        if(multi) {
         Button(enabled=call.conferenceableCalls.isNotEmpty() || call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE),onClick={val other=call.conferenceableCalls.firstOrNull();if(other!=null)call.conference(other) else call.mergeConference()}){Text("Merge calls")}
-        if(call.details.can(Call.Details.CAPABILITY_SWAP_CONFERENCE)) OutlinedButton(onClick={call.swapConference()}){Text("Swap")}
+        if(held!=null) OutlinedButton(onClick={held.unhold()}){Text("Retrieve")}
+        if(held!=null && call.state==Call.STATE_ACTIVE && call.details.can(Call.Details.CAPABILITY_HOLD)) OutlinedButton(onClick={held.unhold()}){Text("Switch")}
+        }
+        if(call.details.can(Call.Details.CAPABILITY_SWAP_CONFERENCE)) OutlinedButton(onClick={call.swapConference()}){Text("Swap conference")}
         call.children.forEach { child -> Text(child.details.handle?.schemeSpecificPart ?: "Conference participant") }
         if(keypad) listOf("123","456","789","*0#").forEach { line -> Row { line.forEach { digit -> TextButton(onClick={call.playDtmfTone(digit);android.os.Handler(mainLooper).postDelayed({call.stopDtmfTone()},150)}){Text(digit.toString())} } } }
        }
