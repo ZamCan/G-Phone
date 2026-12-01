@@ -1,6 +1,10 @@
 package com.zamcan.gphone
 
 import android.Manifest
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.Alignment
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -63,7 +67,7 @@ class MainActivity : ComponentActivity() {
    val services=remember(sim,query){catalog.forSim(sim,query)}
    val palette=GThemes.all[GThemes.index.value]
    MaterialTheme(colorScheme=if(isSystemInDarkTheme()) darkColorScheme(primary=palette.shine) else lightColorScheme(primary=palette.base)) {
-    Scaffold(bottomBar={NavigationBar { listOf("Recents","Contacts","G Dials","Keypad").forEach { name -> NavigationBarItem(selected=tab==name,onClick={tab=name;query=""},icon={Text(name.take(1))},label={Text(name)}) } }}) { padding ->
+    Scaffold(bottomBar={NavigationBar { listOf("Recents","Contacts","G Dials","Keypad").forEach { name -> NavigationBarItem(selected=tab==name,onClick={tab=name;query=""},icon={GPhoneGlyph(when(name){"Recents"->"history";"Contacts"->"person";"G Dials"->"sim";else->"keypad"},Modifier.size(26.dp),MaterialTheme.colorScheme.onSurface)},label={Text(name)}) } }}) { padding ->
      Column(Modifier.padding(padding).padding(16.dp).fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("G Phone",style=MaterialTheme.typography.headlineLarge);ThemePicker(this@MainActivity)}
       if(tab=="G Dials") {
@@ -74,8 +78,8 @@ class MainActivity : ComponentActivity() {
        LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(services){service -> ElevatedCard(onClick={sim?.let{ussd(service.code,it.subscriptionId)}},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(service.name,style=MaterialTheme.typography.titleMedium);Text(service.category);Text("Run on selected SIM")}}}}
       } else if(tab=="Keypad") {
        OutlinedTextField(number,{number=it},modifier=Modifier.fillMaxWidth(),label={Text("Phone number")},singleLine=true)
-       listOf("123","456","789","*0#").forEach { line -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){line.forEach { digit -> SculptedKey(digit.toString(),{number+=digit}) }}}
-       Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){Button(onClick={dial(number)}){Text("Call")};OutlinedButton(onClick={number=number.dropLast(1)}){Text("Delete")}}
+       Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(palette.base,palette.base.copy(alpha=.8f))),RoundedCornerShape(28.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){listOf("123","456","789","*0#").forEach { line -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){line.forEach { digit -> SculptedKey(digit.toString(),{number+=digit}) }}}}
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){GAction("person","Contacts",{tab="Contacts"});GAction("phone","Call",{dial(number)},Color(0xFF168447));GAction("delete","Delete",{number=number.dropLast(1)})}
       } else if(tab=="Contacts") {
        OutlinedButton(onClick={choosePhoto(null)}){Text("Default caller image")}
        TextButton(onClick={CallerPhotos.remove(this@MainActivity,null);notice="Default image removed"}){Text("Remove default image")}
