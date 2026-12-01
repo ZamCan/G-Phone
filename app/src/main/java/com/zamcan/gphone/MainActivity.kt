@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
  }
  override fun onCreate(savedInstanceState:Bundle?) {
   super.onCreate(savedInstanceState)
+  GThemes.load(this)
   history=runCatching { val a=org.json.JSONArray(prefs.getString("history","[]")); (0 until a.length()).map { a.getString(it) } }.getOrDefault(emptyList())
   setContent {
    var tab by remember { mutableStateOf("Recents") }
@@ -55,10 +56,11 @@ class MainActivity : ComponentActivity() {
    val sim=sims.firstOrNull{it.subscriptionId==selected} ?: sims.firstOrNull()
    val catalog=remember { ServiceCatalog(this) }
    val services=remember(sim,query){catalog.forSim(sim,query)}
-   MaterialTheme(colorScheme=if(isSystemInDarkTheme()) darkColorScheme(primary=Color(0xFF8EDBC3)) else lightColorScheme(primary=Color(0xFF176B58))) {
+   val palette=GThemes.all[GThemes.index.value]
+   MaterialTheme(colorScheme=if(isSystemInDarkTheme()) darkColorScheme(primary=palette.shine) else lightColorScheme(primary=palette.base)) {
     Scaffold(bottomBar={NavigationBar { listOf("Recents","Contacts","G Dials","Keypad").forEach { name -> NavigationBarItem(selected=tab==name,onClick={tab=name;query=""},icon={Text(name.take(1))},label={Text(name)}) } }}) { padding ->
      Column(Modifier.padding(padding).padding(16.dp).fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-      Text("G Phone",style=MaterialTheme.typography.headlineLarge)
+      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("G Phone",style=MaterialTheme.typography.headlineLarge);ThemePicker(this@MainActivity)}
       if(tab=="G Dials") {
        if(sims.isEmpty()) { Text("No accessible active SIM"); OutlinedButton(onClick={permissions.launch(arrayOf(Manifest.permission.READ_PHONE_STATE))}){Text("Sync SIM cards")} }
        else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){sims.forEach { s -> FilterChip(selected=sim?.subscriptionId==s.subscriptionId,onClick={selected=s.subscriptionId},label={Text("SIM ${s.simSlotIndex+1} · ${s.carrierName}")}) }}
@@ -67,7 +69,7 @@ class MainActivity : ComponentActivity() {
        LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(services){service -> ElevatedCard(onClick={dial(service.code,service.name)},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(service.name,style=MaterialTheme.typography.titleMedium);Text(service.category);Text("Opens system dialer")}}}}
       } else if(tab=="Keypad") {
        OutlinedTextField(number,{number=it},modifier=Modifier.fillMaxWidth(),label={Text("Phone number")},singleLine=true)
-       listOf("123","456","789","*0#").forEach { line -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){line.forEach { digit -> FilledTonalButton(onClick={number+=digit},modifier=Modifier.size(76.dp)){Text(digit.toString(),style=MaterialTheme.typography.headlineMedium)} }}}
+       listOf("123","456","789","*0#").forEach { line -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){line.forEach { digit -> SculptedKey(digit.toString(),{number+=digit}) }}}
        Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){Button(onClick={dial(number)}){Text("Call")};OutlinedButton(onClick={number=number.dropLast(1)}){Text("Delete")}}
       } else if(tab=="Contacts") {
        if(checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED) Button(onClick={permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS))}){Text("Allow contacts")}
