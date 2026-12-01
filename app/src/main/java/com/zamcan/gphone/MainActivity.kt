@@ -1,0 +1,84 @@
+package com.zamcan.gphone
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.provider.ContactsContract
+import android.telephony.SubscriptionManager
+import android.telephony.SubscriptionInfo
+import android.telecom.TelecomManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+
+class MainActivity : ComponentActivity() {
+ private var sims by mutableStateOf<List<SubscriptionInfo>>(emptyList())
+ private var contacts by mutableStateOf<List<Pair<String,String>>>(emptyList())
+ private var notice by mutableStateOf("")
+ private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
+ private fun refresh() {
+  sims = try { getSystemService(SubscriptionManager::class.java).activeSubscriptionInfoList.orEmpty().sortedBy { it.simSlotIndex } } catch(e: Exception) { emptyList() }
+  contacts = if(checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED) {
+   runCatching { val result=mutableListOf<Pair<String,String>>()
+    val p=ContactsContract.CommonDataKinds.Phone
+    contentResolver.query(p.CONTENT_URI,arrayOf(p.DISPLAY_NAME,p.NUMBER),null,null,p.DISPLAY_NAME)?.use { while(it.moveToNext()) result.add((it.getString(0) ?: "") to (it.getString(1) ?: "")) }
+    result.distinct()
+   }.getOrDefault(emptyList())
+  } else emptyList()
+ }
+ override fun onResume(){super.onResume();refresh()}
+ private fun dial(value:String) {
+  if(value.isBlank() || !value.matches(Regex("[+0-9*#(),; -]+"))) { notice="Invalid dialing string";return }
+  try { startActivity(Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",value,null))); notice="Opened system dialer. Confirm the number and SIM there." } catch(e:Exception){notice="Dialer unavailable"}
+ }
+ override fun onCreate(savedInstanceState:Bundle?) {
+  super.onCreate(savedInstanceState)
+  setContent {
+   var tab by remember { mutableStateOf("Recents") }
+   var number by remember { mutableStateOf("") }
+   var selected by remember { mutableStateOf<Int?>(null) }
+   var query by remember { mutableStateOf("") }
+   val sim=sims.firstOrNull{it.subscriptionId==selected} ?: sims.firstOrNull()
+   val catalog=remember { ServiceCatalog(this) }
+   val services=remember(sim?.subscriptionId,query){catalog.forSim(sim,query)}
+   MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF176B58))) {
+    Scaffold(bottomBar={NavigationBar { listOf("Recents","Contacts","G Dials","Keypad").forEach { name -> NavigationBarItem(selected=tab==name,onClick={tab=name;query=""},icon={Text(name.take(1))},label={Text(name)}) } }}) { padding ->
+     Column(Modifier.padding(padding).padding(16.dp).fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+      Text("G Phone",style=MaterialTheme.typography.headlineLarge)
+      if(tab=="G Dials") {
+       if(sims.isEmpty()) { Text("No accessible active SIM"); OutlinedButton(onClick={permissions.launch(arrayOf(Manifest.permission.READ_PHONE_STATE))}){Text("Sync SIM cards")} }
+       else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){sims.forEach { s -> FilterChip(selected=sim?.subscriptionId==s.subscriptionId,onClick={selected=s.subscriptionId},label={Text("SIM ${s.simSlotIndex+1} · ${s.carrierName}")}) }}
+       OutlinedTextField(query,{query=it},label={Text("Find services")},modifier=Modifier.fillMaxWidth())
+       if(services.isEmpty()) Text("No verified services available for this SIM yet.")
+       LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(services){service -> ElevatedCard(onClick={dial(service.code)},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(service.name,style=MaterialTheme.typography.titleMedium);Text(service.category);Text("Opens system dialer")}}}}
+      } else if(tab=="Keypad") {
+       OutlinedTextField(number,{number=it},modifier=Modifier.fillMaxWidth(),label={Text("Phone number")},singleLine=true)
+       listOf("123","456","789","*0#").forEach { line -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){line.forEach { digit -> FilledTonalButton(onClick={number+=digit},modifier=Modifier.size(76.dp)){Text(digit.toString(),style=MaterialTheme.typography.headlineMedium)} }}}
+       Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){Button(onClick={dial(number)}){Text("Call")};OutlinedButton(onClick={number=number.dropLast(1)}){Text("Delete")}}
+      } else if(tab=="Contacts") {
+       if(checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED) Button(onClick={permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS))}){Text("Allow contacts")}
+       OutlinedTextField(query,{query=it},label={Text("Search contacts")},modifier=Modifier.fillMaxWidth())
+       LazyColumn{items(contacts.filter{it.first.contains(query,true)||it.second.contains(query)}){c -> TextButton(onClick={number=c.second;tab="Keypad"}){Text(c.first+" · "+c.second)}}}
+      } else {
+       Text("Recent calls",style=MaterialTheme.typography.titleLarge)
+       Text("System call history is not accessible in this utility build.")
+       Button(onClick={try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("content://call_log/calls")))}catch(e:Exception){notice="Call history unavailable"}}){Text("Open system recents")}
+       OutlinedButton(onClick={tab="Keypad"}){Text("Open keypad")}
+      }
+      if(notice.isNotEmpty()) Text(notice,style=MaterialTheme.typography.bodySmall)
+     }
+    }
+   }
+  }
+ }
+}
