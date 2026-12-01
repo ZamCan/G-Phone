@@ -9,6 +9,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.shadow
@@ -35,7 +39,9 @@ class CallActivity: ComponentActivity() {
     Surface(Modifier.fillMaxSize(), color=Color.Transparent) {
      Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(theme) listOf(palette.shine,Color.White) else listOf(palette.base,Color(0xFF101C1A)))).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
       Text("G Phone",style=MaterialTheme.typography.titleMedium)
-      Surface(Modifier.size(88.dp).shadow(8.dp,CircleShape),shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer){Box(contentAlignment=Alignment.Center){Text(call?.details?.handle?.schemeSpecificPart?.takeLast(2) ?: "G",style=MaterialTheme.typography.headlineLarge)}}
+      val callerNumber=call?.details?.handle?.schemeSpecificPart
+      val photo=remember(callerNumber){CallerPhotos.load(this@CallActivity,callerNumber)}
+      Surface(Modifier.size(112.dp).shadow(8.dp,CircleShape),shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer){Box(contentAlignment=Alignment.Center){if(photo!=null) Image(photo.asImageBitmap(),contentDescription="Caller image",modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=ContentScale.Crop) else Text(callerNumber?.takeLast(2) ?: "G",style=MaterialTheme.typography.headlineLarge)}}
       Text(call?.details?.handle?.schemeSpecificPart ?: "Unknown caller",style=MaterialTheme.typography.headlineMedium)
       Text(when(call?.state){Call.STATE_RINGING->"Incoming call";Call.STATE_ACTIVE->"Connected";Call.STATE_HOLDING->"On hold";Call.STATE_DIALING->"Calling";else->"Call"})
       if(call==null) { Button(onClick={finish()}){Text("Close")} }
