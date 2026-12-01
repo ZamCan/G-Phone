@@ -34,10 +34,11 @@ final class ServiceCards extends BaseAdapter {
         shape.setStroke(app.dp(1),0xffd4e2de);
         card.setBackground(shape);
         card.setPadding(app.dp(10),app.dp(12),app.dp(10),app.dp(12));
+        TextView symbol=app.label(item[0].substring(0,1),19);symbol.setTypeface(null,Typeface.BOLD);symbol.setGravity(android.view.Gravity.CENTER);GradientDrawable tile=new GradientDrawable();tile.setColor(app.pale);tile.setCornerRadius(app.dp(12));symbol.setBackground(tile);symbol.setTextColor(app.teal);card.addView(symbol,app.dp(40),app.dp(40));
         TextView name=app.label(item[0],17);
         name.setTypeface(null,Typeface.BOLD);
         card.addView(name,new LinearLayout.LayoutParams(0,-2,1));
-        TextView code=app.label(item[2],14);
+        TextView code=app.label("›",22);
         code.setTypeface(Typeface.MONOSPACE);
         code.setMaxWidth(app.dp(132));
         code.setTextColor(app.teal);

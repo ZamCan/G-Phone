@@ -20,7 +20,7 @@ import java.util.concurrent.*;
 import org.json.*;
 
 public class Main extends Surface {
-    final String[] tabs={"Keypad","Recents","Contacts","Services","Favorites"};
+    final String[] tabs={"Keypad","Recents","Contacts","G Dials","Favorites"};
     String tab="Keypad", digits="",query="";
     EditText entry; ListView list; ArrayAdapter<Item> adapter;
     List<Item> items=new ArrayList<>(); int generation;
@@ -43,10 +43,10 @@ public class Main extends Surface {
     TelecomManager phone(){return getSystemService(TelecomManager.class);}
     boolean granted(String p){return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;}
     void ask(String p,int id){requestPermissions(new String[]{p},id);}
-    void draw(){generation++;sims.detachNetwork();if(!tab.equals("Services"))sims.stop();page();LinearLayout head=row(root);TextView brand=label("G Phone",17);brand.setTypeface(null,1);head.addView(brand,new LinearLayout.LayoutParams(0,-2,2));button(head,"Settings",()->settings(),false);
+    void draw(){generation++;sims.detachNetwork();if(!tab.equals("G Dials"))sims.stop();page();LinearLayout head=row(root);TextView brand=label("G Phone",17);brand.setTypeface(null,1);head.addView(brand,new LinearLayout.LayoutParams(0,-2,2));button(head,"Settings",()->settings(),false);
         title(tab);
         LinearLayout body=column(); root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
-        if(tab.equals("Keypad"))pad(body);else if(tab.equals("Services"))sims.render(body);else directory(body);
+        if(tab.equals("Keypad"))pad(body);else if(tab.equals("G Dials"))sims.render(body);else directory(body);
         LinearLayout nav=row(root);for(String n:tabs){Button b=button(nav,n,()->{tab=n;query="";draw();},n.equals(tab));b.setTextSize(12);}
     }
     void pad(LinearLayout body){
@@ -81,11 +81,13 @@ public class Main extends Surface {
     }catch(RuntimeException e){place(n,null);}}
     void place(String n,PhoneAccountHandle account){try{Bundle b=new Bundle();if(account!=null)b.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,account);phone().placeCall(Uri.fromParts("tel",n,null),b);}catch(RuntimeException e){toast("Android could not start this call. Check the SIM and calling permissions.");}}
     public void onRequestPermissionsResult(int id,String[] p,int[] r){super.onRequestPermissionsResult(id,p,r);
+        if(id==41){sims.afterPermission(granted(permission.CALL_PHONE));return;}
         if(id==1&&granted(permission.CALL_PHONE))call();else if(id==2)choose(normalized());else draw();}
     void settings(){boolean defaultPhone=getPackageName().equals(phone().getDefaultDialerPackage());
-        new AlertDialog.Builder(this).setTitle("Phone settings").setItems(new String[]{defaultPhone?"Default phone · G Phone":"Set as default phone","Incoming call notifications","App permissions","Export favorites","Import favorites"},(d,i)->{
+        new AlertDialog.Builder(this).setTitle("Phone settings").setItems(new String[]{defaultPhone?"Default phone · G Phone":"Set as default phone","Incoming call notifications","App permissions","Export favorites","Import favorites","Appearance"},(d,i)->{
             try{if(i==0&&!defaultPhone){Intent intent=Build.VERSION.SDK_INT>=29?getSystemService(RoleManager.class).createRequestRoleIntent(RoleManager.ROLE_DIALER):new Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME,getPackageName());startActivityForResult(intent,8);}
             if(i==1){if(Build.VERSION.SDK_INT>=33&&!granted(permission.POST_NOTIFICATIONS))ask(permission.POST_NOTIFICATIONS,5);else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}
+            if(i==5)startActivity(new Intent(this,Appearance.class));
             if(i==3)startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE,"GPhone-favorites.json"),10);
             if(i==4)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json"),11);
             if(i==2)startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(RuntimeException e){toast("This setting is unavailable on this device");}}).show();}

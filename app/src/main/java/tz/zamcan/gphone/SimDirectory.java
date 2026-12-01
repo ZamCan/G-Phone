@@ -16,18 +16,22 @@ final class SimDirectory {
     private final SubscriptionManager manager;
     private final TelephonyManager telephony;
     private final List<String[]> catalog=new ArrayList<>();
+    private final Map<String,String> operators=new HashMap<>();
     private boolean listening;
     int selected=-1;
     private final SubscriptionManager.OnSubscriptionsChangedListener changes=
         new SubscriptionManager.OnSubscriptionsChangedListener(){
-            public void onSubscriptionsChanged(){if(listening && app.tab.equals("Services"))app.draw();}
+            public void onSubscriptionsChanged(){if(listening && app.tab.equals("G Dials"))app.draw();}
         };
 
     SimDirectory(Main activity){
         app=activity;
         manager=app.getSystemService(SubscriptionManager.class);
         telephony=app.getSystemService(TelephonyManager.class);
-        try(BufferedReader reader=new BufferedReader(new InputStreamReader(app.getAssets().open("services.tsv"),"UTF-8"))){
+        try(BufferedReader reader=new BufferedReader(new InputStreamReader(app.getAssets().open("operators.tsv"),"UTF-8"))){
+            String row;while((row=reader.readLine())!=null){String[] fields=row.split("\t",3);if(fields.length==3)operators.put(fields[0]+"/"+fields[1],fields[2]);}
+        }catch(IOException ignored){}
+        for(String asset:new String[]{"services.tsv","network-queries.tsv"})try(BufferedReader reader=new BufferedReader(new InputStreamReader(app.getAssets().open(asset),"UTF-8"))){
             String row;while((row=reader.readLine())!=null)catalog.add(row.split("\t",-1));
         }catch(IOException e){app.toast("Service directory unavailable");}
     }
@@ -97,12 +101,12 @@ final class SimDirectory {
             selected=-1;body.addView(app.label("No active subscription visible. Enable a SIM or eSIM, then refresh.",16));app.button(body,"Sync again",()->app.draw(),false);return;}
         SubscriptionInfo choice=sims.get(0);for(SubscriptionInfo s:sims)if(s.getSubscriptionId()==selected)choice=s;
         final SubscriptionInfo sim=choice;selected=sim.getSubscriptionId();
-        LinearLayout tabs=app.row(body);for(SubscriptionInfo s:sims)app.button(tabs,slot(s),()->{selected=s.getSubscriptionId();app.query="";app.draw();},s.getSubscriptionId()==selected);
+        if(sims.size()>1){LinearLayout tabs=app.row(body);for(SubscriptionInfo s:sims)app.button(tabs,slot(s),()->{selected=s.getSubscriptionId();app.query="";app.draw();},s.getSubscriptionId()==selected);}
         TelephonyManager line=telephony.createForSubscriptionId(selected);
         String iso=country(sim), operator=network(sim),key=identity(sim);
         String region=iso.isEmpty()?"Country unavailable":new Locale("",iso).getDisplayCountry();
         CharSequence carrier=sim.getCarrierName();
-        String carrierName=carrier==null||carrier.toString().trim().isEmpty()?slot(sim):carrier.toString();
+        String carrierName=carrier==null||carrier.toString().trim().isEmpty()?operators.getOrDefault(iso+"/"+operator,slot(sim)):carrier.toString();
         TextView heading=app.label(carrierName,21);heading.setTypeface(null,1);body.addView(heading);
         body.addView(app.label(slot(sim)+(iso.isEmpty()?"":" · "+region),14));
         TextView status=app.label("",15);status.setTextColor(app.teal);body.addView(status);
@@ -112,7 +116,7 @@ final class SimDirectory {
         ListView list=new ListView(app);body.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         TextView empty=app.label("No matching services. Add a code supplied by your operator.",16);body.addView(empty);list.setEmptyView(empty);
         List<String[]> available=new ArrayList<>();for(String[] r:catalog)
-            if(CarrierMatch.accepts(r[3],r[4],iso,operator))available.add(r);
+            if(CarrierMatch.accepts(r[3],r[4],iso,operator)&&available.stream().noneMatch(old->old[2].equals(r[2])&&r.length>6))available.add(r);
         for(Map.Entry<String,?> entry:custom(sim).getAll().entrySet())available.add(new String[]{String.valueOf(entry.getValue()),"Personal service",entry.getKey(),iso,operator,""});
         list.setDivider(null);
         Runnable filter=()->{
@@ -132,10 +136,32 @@ final class SimDirectory {
                 entries.addAll(group.getValue());
             }
             list.setAdapter(new ServiceCards(app,entries));
-            list.setOnItemClickListener((p,v,i,id)->{String[] entry=entries.get(i);if(entry.length>1)details(sim,key,entry);});
+            list.setOnItemClickListener((p,v,i,id)->{String[] entry=entries.get(i);if(entry.length>1)launch(key,entry);});
+            list.setOnItemLongClickListener((p,v,i,id)->{String[] entry=entries.get(i);if(entry.length>1)details(sim,key,entry);return true;});
         };
         filter.run();app.watch(search,q->{app.query=q;filter.run();});
     }
+    private boolean querying;
+    private void queryCarrier(String key,String[] item){
+        if(querying){app.toast("A carrier request is already open");return;}
+        if(!app.granted(Manifest.permission.CALL_PHONE)){pendingQuery=item;pendingKey=key;app.ask(Manifest.permission.CALL_PHONE,41);return;}
+        try{
+            SubscriptionInfo sim=null;for(SubscriptionInfo s:active())if(s.getSubscriptionId()==selected&&identity(s).equals(key))sim=s;
+            if(sim==null){app.toast("SIM changed. Select the service again.");app.draw();return;}
+            android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+            AlertDialog dialog=new AlertDialog.Builder(app).setTitle(slot(sim)+" · "+item[0]).setMessage("Waiting for your network…").setPositiveButton("Close",null).create();
+            querying=true;dialog.setOnDismissListener(d->querying=false);dialog.show();
+            Runnable timeout=()->{if(dialog.isShowing())dialog.setMessage("Your network has not returned a response.");};
+            handler.postDelayed(timeout,45000);
+            TelephonyManager.UssdResponseCallback response=new TelephonyManager.UssdResponseCallback(){
+                public void onReceiveUssdResponse(TelephonyManager tm,String request,CharSequence result){handler.removeCallbacks(timeout);if(!app.isDestroyed()&&dialog.isShowing())dialog.setMessage(result);}
+                public void onReceiveUssdResponseFailed(TelephonyManager tm,String request,int failure){handler.removeCallbacks(timeout);if(!app.isDestroyed()&&dialog.isShowing())dialog.setMessage("The carrier could not complete this request.");}
+            };
+            try{telephony.createForSubscriptionId(selected).sendUssdRequest(item[2],response,handler);}
+            catch(RuntimeException e){handler.removeCallbacks(timeout);dialog.setMessage("USSD is unavailable on this line.");}
+        }catch(RuntimeException e){querying=false;app.toast("SIM service unavailable");}
+    }
+    private String[] pendingQuery;
     void add(SubscriptionInfo s){LinearLayout form=app.column();EditText title=new EditText(app),code=new EditText(app);
         title.setHint("Service name");code.setHint("Carrier code");code.setInputType(3);form.addView(title);form.addView(code);
         new AlertDialog.Builder(app).setTitle("Add to "+slot(s)).setView(form).setNegativeButton("Cancel",null)
@@ -148,12 +174,19 @@ final class SimDirectory {
         if(!row[5].isEmpty())dialog.setNeutralButton("Source",(d,w)->{try{app.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(row[5])));}catch(ActivityNotFoundException e){app.toast("No browser available");}});
         else dialog.setNeutralButton("Remove",(d,w)->{custom(sim).edit().remove(row[2]).apply();app.draw();});
         dialog.show();}
+    String pendingKey,pendingNumber;
+    void afterPermission(boolean allowed){String key=pendingKey,n=pendingNumber;String[] query=pendingQuery;pendingQuery=null;pendingKey=null;pendingNumber=null;if(query!=null){if(allowed&&app.tab.equals("G Dials"))queryCarrier(key,query);return;}if(allowed&&key!=null&&app.tab.equals("G Dials"))route(key,n);}
+    void launch(String key,String[] item){
+        if(item.length>6 && "query".equals(item[6])){queryCarrier(key,item);return;}
+        if(item[1].endsWith("Emergency")){new AlertDialog.Builder(app).setTitle("Call "+item[0]+"?").setPositiveButton("Call",(d,i)->route(key,item[2])).setNegativeButton("Cancel",null).show();return;}
+        route(key,item[2]);}
     void route(String key,String number){
-        if(!app.granted(Manifest.permission.CALL_PHONE)){app.ask(Manifest.permission.CALL_PHONE,41);app.toast("After granting access, tap the service again");return;}
+        if(!app.granted(Manifest.permission.CALL_PHONE)){pendingKey=key;pendingNumber=number;app.ask(Manifest.permission.CALL_PHONE,41);return;}
         try{SubscriptionInfo match=null;for(SubscriptionInfo s:active())if(identity(s).equals(key))match=s;
-            if(match==null){app.toast("SIM changed. Select the service again.");app.draw();return;}
+            if(match==null||match.getSubscriptionId()!=selected){app.toast("SIM changed. Select the service again.");app.draw();return;}
             List<PhoneAccountHandle> accounts=app.phone().getCallCapablePhoneAccounts();
             if(Build.VERSION.SDK_INT>=30){for(PhoneAccountHandle h:accounts)if(telephony.getSubscriptionId(h)==match.getSubscriptionId()){app.place(number,h);return;}}
+            else if(accounts.size()==1&&active().size()==1){app.place(number,accounts.get(0));return;}
             else if(!accounts.isEmpty()){final SubscriptionInfo confirmed=match;String[] names=new String[accounts.size()];for(int i=0;i<names.length;i++){
                 android.telecom.PhoneAccount a=app.phone().getPhoneAccount(accounts.get(i));names[i]=a==null?"Calling account "+(i+1):String.valueOf(a.getLabel());}
                 new AlertDialog.Builder(app).setTitle("Confirm calling account for "+slot(confirmed)).setItems(names,(d,i)->{try{for(SubscriptionInfo s:active())if(identity(s).equals(key)){app.place(number,accounts.get(i));return;}}catch(RuntimeException ignored){}app.toast("SIM changed");}).show();return;}
