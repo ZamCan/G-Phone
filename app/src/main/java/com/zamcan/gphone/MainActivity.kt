@@ -43,6 +43,8 @@ class MainActivity : ComponentActivity() {
   } else emptyList()
  }
  override fun onResume(){super.onResume();refresh()}
+ private fun requestRole(){if(android.os.Build.VERSION.SDK_INT>=29){val r=getSystemService(android.app.role.RoleManager::class.java);if(r.isRoleAvailable(android.app.role.RoleManager.ROLE_DIALER)&&!r.isRoleHeld(android.app.role.RoleManager.ROLE_DIALER))startActivityForResult(r.createRequestRoleIntent(android.app.role.RoleManager.ROLE_DIALER),42)}else startActivity(Intent(android.telecom.TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).putExtra(android.telecom.TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME,packageName))}
+ private fun ussd(code:String,id:Int){if(checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){permissions.launch(arrayOf(Manifest.permission.CALL_PHONE));notice="Grant call permission then retry";return};if(!code.matches(Regex("[*#0-9]+"))){notice="Invalid service code";return};try{getSystemService(android.telephony.TelephonyManager::class.java).createForSubscriptionId(id).sendUssdRequest(code,object:android.telephony.TelephonyManager.UssdResponseCallback(){override fun onReceiveUssdResponse(t:android.telephony.TelephonyManager,r:String,response:CharSequence){notice=response.toString()};override fun onReceiveUssdResponseFailed(t:android.telephony.TelephonyManager,r:String,failureCode:Int){notice="Network did not complete request ($failureCode)"}},android.os.Handler(mainLooper))}catch(e:Exception){notice="USSD unavailable on this device"}}
  private fun dial(value:String, label:String="Dial request") {
   if(value.isBlank() || !value.matches(Regex("[+0-9*#(),; -]+"))) { notice="Invalid dialing string";return }
   try { startActivity(Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",value,null))); record(label); notice="Opened system dialer. Confirm the number and SIM there." } catch(e:Exception){notice="Dialer unavailable"}
@@ -69,7 +71,7 @@ class MainActivity : ComponentActivity() {
        else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){sims.forEach { s -> FilterChip(selected=sim?.subscriptionId==s.subscriptionId,onClick={selected=s.subscriptionId},label={Text("SIM ${s.simSlotIndex+1} · ${s.carrierName}")}) }}
        OutlinedTextField(query,{query=it},label={Text("Find services")},modifier=Modifier.fillMaxWidth())
        if(services.isEmpty()) Text("No verified services available for this SIM yet.")
-       LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(services){service -> ElevatedCard(onClick={dial(service.code,service.name)},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(service.name,style=MaterialTheme.typography.titleMedium);Text(service.category);Text("Opens system dialer")}}}}
+       LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(services){service -> ElevatedCard(onClick={sim?.let{ussd(service.code,it.subscriptionId)}},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(service.name,style=MaterialTheme.typography.titleMedium);Text(service.category);Text("Run on selected SIM")}}}}
       } else if(tab=="Keypad") {
        OutlinedTextField(number,{number=it},modifier=Modifier.fillMaxWidth(),label={Text("Phone number")},singleLine=true)
        listOf("123","456","789","*0#").forEach { line -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){line.forEach { digit -> SculptedKey(digit.toString(),{number+=digit}) }}}
@@ -82,6 +84,7 @@ class MainActivity : ComponentActivity() {
        LazyColumn{items(contacts.filter{it.first.contains(query,true)||it.second.contains(query)}){c -> Column { TextButton(onClick={number=c.second;tab="Keypad"}){Text(c.first+" · "+c.second)};Row{TextButton(onClick={choosePhoto(c.second)}){Text("Caller image")};TextButton(onClick={CallerPhotos.remove(this@MainActivity,c.second);notice="Contact image removed"}){Text("Reset")}} }}}
       } else {
        Text("Recent calls",style=MaterialTheme.typography.titleLarge)
+       Button(onClick={requestRole()}){Text("Set as default phone")}
        Text("System call history is not accessible in this utility build.")
        Text("G Activity · requests only")
        OutlinedButton(onClick={history=emptyList();prefs.edit().remove("history").apply()}){Text("Clear activity")}
