@@ -1,5 +1,14 @@
 package com.zamcan.gphone
 import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,8 +49,36 @@ object GThemes {
 }
 @Composable fun SculptedKey(label:String,onClick:()->Unit,modifier:Modifier=Modifier){
  val p=GThemes.all[GThemes.index.value]
- Box(modifier.size(70.dp).shadow(6.dp,CircleShape).clip(CircleShape).background(Brush.verticalGradient(listOf(p.shine,p.base))).border(1.dp,Color.White.copy(alpha=.45f),CircleShape).clickable(onClick=onClick),contentAlignment=Alignment.Center){
- Text(label,color=Color.White,style=MaterialTheme.typography.headlineSmall)
+ val interaction=remember{MutableInteractionSource()}
+ val pressed by interaction.collectIsPressedAsState()
+ val scale by animateFloatAsState(if(pressed) .93f else 1f,label="key depth")
+ val metal=p.name in listOf("Titanium","Gold","Copper","Rose Gold","Graphite")
+ val crystal=p.name in listOf("Amethyst","Sapphire","Ruby")
+ val ceramic=p.name in listOf("Emerald","Forest","Pearl")
+ val light=p.name in listOf("Pearl","Arctic")
+ val ink=if(light) Color(0xFF17232C) else Color.White
+ Box(modifier.size(70.dp).graphicsLayer{scaleX=scale;scaleY=scale}.shadow(if(pressed) 2.dp else 8.dp,CircleShape).clip(CircleShape).clickable(interactionSource=interaction,indication=null,onClick=onClick),contentAlignment=Alignment.Center){
+ Canvas(Modifier.matchParentSize()){
+ val r=size.minDimension/2
+ val center=Offset(size.width/2,size.height/2)
+ val dark=lerp(p.base,Color.Black,.38f)
+ val colors=when{
+ metal->listOf(p.shine,p.base,p.shine.copy(alpha=.9f),dark,p.base)
+ ceramic->listOf(lerp(p.shine,Color.White,.25f),p.shine,p.base,dark)
+ p.name=="Aurora"->listOf(Color(0xFFB5F5DC),Color(0xFF7869C8),p.base,Color(0xFF17465D))
+ else->listOf(p.shine,p.base,dark)
+ }
+ drawCircle(Brush.verticalGradient(colors),r,center)
+ if(metal){for(i in 1..34){val y=size.height*i/35f;drawLine(Color.White.copy(alpha=if(i%3==0).12f else .035f),Offset(0f,y),Offset(size.width,y),.65.dp.toPx())}}
+ if(crystal){for(i in 0..7){val angle=i*Math.PI/4;val next=(i+1)*Math.PI/4;val facet=Path().apply{moveTo(center.x*.76f,center.y*.82f);lineTo(center.x+r*kotlin.math.cos(angle).toFloat(),center.y+r*kotlin.math.sin(angle).toFloat());lineTo(center.x+r*kotlin.math.cos(next).toFloat(),center.y+r*kotlin.math.sin(next).toFloat());close()};drawPath(facet,if(i%2==0) Color.White.copy(alpha=.15f) else Color.Black.copy(alpha=.16f))}}
+ if(!ceramic){drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha=.36f),Color.Transparent)),topLeft=Offset(r*.25f,r*.12f),size=androidx.compose.ui.geometry.Size(r*1.5f,r*.76f))}
+ drawCircle(Brush.verticalGradient(listOf(Color.White.copy(alpha=.85f),p.shine.copy(alpha=.2f),Color.Black.copy(alpha=.65f))),r-1.dp.toPx(),center,style=Stroke(1.5.dp.toPx()))
+ }
+ Column(horizontalAlignment=Alignment.CenterHorizontally){
+ Text(label,color=ink,style=MaterialTheme.typography.headlineSmall)
+ val letters=mapOf("2" to "ABC","3" to "DEF","4" to "GHI","5" to "JKL","6" to "MNO","7" to "PQRS","8" to "TUV","9" to "WXYZ","0" to "+")[label]
+ if(letters!=null) Text(letters,color=ink.copy(alpha=.85f),style=MaterialTheme.typography.labelSmall)
+ }
  }
 }
 @Composable fun ThemePicker(context:Context){
