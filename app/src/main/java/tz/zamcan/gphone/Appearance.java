@@ -17,6 +17,7 @@ public class Appearance extends Surface {
         LinearLayout modes=row(options);button(modes,"Incoming",()->{ringing=true;draw();},ringing);button(modes,"Outgoing",()->{ringing=false;draw();},!ringing);
         options.addView(new CallPortrait(this,null,"",ringing,true),-1,dp(152));
         CallActions.add(this,options,ringing,()->toast("Answer preview"),()->toast(ringing?"Decline preview":"End call preview"));
+        choice(options,"Keypad material","dialMaterial",DialerMaterial.NAMES);
         choice(options,"Dialer palette","dialTheme",Style.themes);
         choice(options,ringing?"Ringing palette":"Calling palette",ringing?"ringTheme":"callTheme",Style.themes);
         choice(options,"Animation",ringing?"ringMotion":"callMotion",Style.motion);

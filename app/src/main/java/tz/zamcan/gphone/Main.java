@@ -73,21 +73,43 @@ public class Main extends Surface {
         }
     }
     void pad(LinearLayout body){
+        int[] material = DialerMaterial.THEMES[Style.get(this,"dialMaterial",4)];
+        root.setBackground(new DialerMaterial(material,true,false,0));
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);body.addView(scroll,-1,-1);
         LinearLayout p=column();p.setGravity(Gravity.CENTER_VERTICAL);scroll.addView(p);
+        ImageView emblem=new ImageView(this);
+        android.graphics.drawable.Drawable handset=getDrawable(android.R.drawable.ic_menu_call).mutate();
+        handset.setTint(white);
+        emblem.setImageDrawable(handset);
+        emblem.setPadding(dp(15),dp(15),dp(15),dp(15));
+        emblem.setBackground(new DialerMaterial(material,false,false,dp(23)));
+        LinearLayout.LayoutParams emblemSize=new LinearLayout.LayoutParams(dp(74),dp(74));
+        emblemSize.gravity=Gravity.CENTER_HORIZONTAL;
+        emblemSize.bottomMargin=dp(8);
+        p.addView(emblem,emblemSize);
         entry=new EditText(this);entry.setSingleLine();entry.setGravity(17);entry.setTextSize(32);entry.setInputType(3);entry.setShowSoftInputOnFocus(false);entry.setHint("Phone number");input(entry);entry.setBackgroundColor(android.graphics.Color.TRANSPARENT);entry.setText(digits);entry.setSelection(entry.length());p.addView(entry);
         watch(entry,s->digits=s);String[] letters={"","ABC","DEF","GHI","JKL","MNO","PQRS","TUV","WXYZ","","＋",""};
         String keys="123456789*0#";for(int i=0;i<4;i++){LinearLayout r=row(p);for(int j=0;j<3;j++){int k=i*3+j;String key=keys.substring(k,k+1);
             Button b=button(r,key,()->insert(key),false);
             android.text.SpannableString caption=new android.text.SpannableString(key+(letters[k].isEmpty()?"":"\n"+letters[k]));
             if(caption.length()>1)caption.setSpan(new android.text.style.AbsoluteSizeSpan(11,true),2,caption.length(),0);
-            b.setTextSize(24);b.setText(caption);b.setGravity(Gravity.CENTER);b.setIncludeFontPadding(false);
+            b.setBackground(new DialerMaterial(material,false,false,dp(17)));
+            b.setTextSize(28);b.setText(caption);b.setGravity(Gravity.CENTER);b.setIncludeFontPadding(false);
             b.getLayoutParams().height=dp(64);
             ((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(dp(5),dp(4),dp(5),dp(5));b.setContentDescription(key+" "+letters[k]);if(key.equals("0"))b.setOnLongClickListener(v->{insert("+");return true;});}}
-        LinearLayout actions=row(p);button(actions,"Save",()->saveDialog(digits),false);Button dial=button(actions,"Call",this::call,true);dial.getLayoutParams().height=dp(58);
+        LinearLayout actions=row(p);Button save=button(actions,"+",()->saveDialog(digits),false);save.setContentDescription("Save number");
+        save.setBackground(new DialerMaterial(material,false,false,dp(17)));Button dial=button(actions,"Call",this::call,true);dial.getLayoutParams().height=dp(58);
         ((LinearLayout.LayoutParams)dial.getLayoutParams()).weight=1.8f;
-        dial.setBackground(tile(teal,30));icon(dial,android.R.drawable.ic_menu_call,0xff041911,21);
-        Button del=button(actions,"Delete",()->{int a=entry.getSelectionStart(),b=entry.getSelectionEnd();if(a>=0&&b>=0)entry.getText().delete(a==b?Math.max(0,a-1):Math.min(a,b),Math.max(a,b));},false);
+        dial.setBackground(new DialerMaterial(material,false,true,dp(30)));
+        dial.setText("");dial.setContentDescription("Call");
+        android.graphics.drawable.Drawable receiver=getDrawable(android.R.drawable.ic_menu_call).mutate();
+        receiver.setTint(white);receiver.setBounds(0,0,dp(28),dp(28));
+        android.text.SpannableString glyph=new android.text.SpannableString(" ");
+        glyph.setSpan(new android.text.style.ImageSpan(receiver),0,1,0);
+        dial.setText(glyph);dial.setGravity(Gravity.CENTER);
+        Button del=button(actions,"⌫",()->{int a=entry.getSelectionStart(),b=entry.getSelectionEnd();if(a>=0&&b>=0)entry.getText().delete(a==b?Math.max(0,a-1):Math.min(a,b),Math.max(a,b));},false);
+        del.setContentDescription("Delete digit");
+        del.setBackground(new DialerMaterial(material,false,false,dp(17)));
         del.setOnLongClickListener(v->{entry.setText("");return true;});
         if(!getPackageName().equals(phone().getDefaultDialerPackage()))button(p,"Set up incoming calls",()->settings(),false);
         if(Line.current()!=null)button(p,"Return to call",()->startActivity(new Intent(this,Conversation.class)),true);
