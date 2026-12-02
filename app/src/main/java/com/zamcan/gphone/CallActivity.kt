@@ -1,6 +1,8 @@
 package com.zamcan.gphone
 
 import android.os.Bundle
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.VideoProfile
@@ -37,7 +39,7 @@ class CallActivity: ComponentActivity() {
    val theme=palette.name=="Pearl" || palette.name=="Arctic"
    MaterialTheme(colorScheme=if(theme) lightColorScheme(primary=palette.base) else darkColorScheme(primary=palette.shine)) {
     Surface(Modifier.fillMaxSize(), color=Color.Transparent) {
-     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(theme) listOf(palette.shine,Color.White) else listOf(palette.base,Color(0xFF101C1A)))).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
+     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(theme) listOf(palette.shine,Color.White) else listOf(palette.base,Color(0xFF101C1A)))).verticalScroll(rememberScrollState()).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
       Text("G Phone",style=MaterialTheme.typography.titleMedium)
       val callerNumber=call?.details?.handle?.schemeSpecificPart
       val photo=remember(callerNumber){CallerPhotos.load(this@CallActivity,callerNumber)}
@@ -46,14 +48,14 @@ class CallActivity: ComponentActivity() {
       Text(when(call?.state){Call.STATE_RINGING->"Incoming call";Call.STATE_ACTIVE->"Connected";Call.STATE_HOLDING->"On hold";Call.STATE_DIALING->"Calling";else->"Call"})
       if(call==null) { Button(onClick={finish()}){Text("Close")} }
       else {
-       if(call.state==Call.STATE_RINGING) Button(onClick={call.answer(VideoProfile.STATE_AUDIO_ONLY)}){Text("Answer")}
+       if(call.state==Call.STATE_RINGING) GAction("phone","Answer",{call.answer(VideoProfile.STATE_AUDIO_ONLY)},Color(0xFF168447))
        else {
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
          FilterChip(selected=audio?.isMuted==true,onClick={GCallService.active?.setMuted(audio?.isMuted!=true)},label={Text("Mute")})
          FilterChip(selected=audio?.route==CallAudioState.ROUTE_SPEAKER,onClick={GCallService.active?.speaker(audio?.route!=CallAudioState.ROUTE_SPEAKER)},label={Text("Speaker")})
         }
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-         OutlinedButton(onClick={keypad=!keypad}){Text("Keypad")}
+         GAction("keypad","Keypad",{keypad=!keypad})
          OutlinedButton(enabled=call.state==Call.STATE_HOLDING || call.details.can(Call.Details.CAPABILITY_HOLD),onClick={if(call.state==Call.STATE_HOLDING)call.unhold() else call.hold()}){Text(if(call.state==Call.STATE_HOLDING)"Resume" else "Hold")}
         }
         val held=calls.firstOrNull{it.state==Call.STATE_HOLDING}
@@ -66,9 +68,9 @@ class CallActivity: ComponentActivity() {
         }
         if(call.details.can(Call.Details.CAPABILITY_SWAP_CONFERENCE)) OutlinedButton(onClick={call.swapConference()}){Text("Swap conference")}
         call.children.forEach { child -> Text(child.details.handle?.schemeSpecificPart ?: "Conference participant") }
-        if(keypad) listOf("123","456","789","*0#").forEach { line -> Row { line.forEach { digit -> TextButton(onClick={call.playDtmfTone(digit);android.os.Handler(mainLooper).postDelayed({call.stopDtmfTone()},150)}){Text(digit.toString())} } } }
+        if(keypad) listOf("123","456","789","*0#").forEach { line -> Row { line.forEach { digit -> SculptedKey(digit.toString(),{call.playDtmfTone(digit);android.os.Handler(mainLooper).postDelayed({call.stopDtmfTone()},150)}) } } }
        }
-       Button(colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E)),onClick={if(call.state==Call.STATE_RINGING)call.reject(false,null) else call.disconnect()}){Text(if(call.state==Call.STATE_RINGING)"Decline" else "End call")}
+       GAction("end",if(call.state==Call.STATE_RINGING)"Decline" else "End call",{if(call.state==Call.STATE_RINGING)call.reject(false,null) else call.disconnect()},Color(0xFFB3261E))
       }
       ThemePicker(this@CallActivity)
      }
