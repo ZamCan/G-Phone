@@ -1,10 +1,10 @@
 plugins { id("com.android.application") }
 
 android {
-    namespace = "com.zamcan.gphone"
+    namespace = "tz.zamcan.gphone"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.zamcan.gphone"
+        applicationId = "tz.zamcan.gphone"
         minSdk = 26
         targetSdk = 35
         versionCode = 8

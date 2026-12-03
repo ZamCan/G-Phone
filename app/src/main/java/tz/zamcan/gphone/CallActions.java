@@ -1,5 +1,4 @@
 package tz.zamcan.gphone;
-import com.zamcan.gphone.R;
 
 import android.graphics.drawable.*;
 import android.content.res.ColorStateList;

@@ -1,5 +1,4 @@
 package tz.zamcan.gphone;
-import com.zamcan.gphone.R;
 
 import android.graphics.Typeface;
 import android.view.Gravity;

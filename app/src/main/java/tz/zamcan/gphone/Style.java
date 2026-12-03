@@ -9,9 +9,9 @@ import java.io.*;
 import java.util.Locale;
 
 final class Style {
-    static final String[] themes={"Lagoon","Indigo","Copper","Graphite","Forest","Sapphire","Amethyst","Ruby","Ocean","Olive","Plum","Clay","Midnight","Jade","Slate","Cocoa"};
-    static final int[] accent={0xff00665b,0xff4c459e,0xff934421,0xff37444e,0xff285b36,0xff264d8c,0xff694593,0xff96334d,0xff11627f,0xff536126,0xff783e71,0xff8a503c,0xff293456,0xff156b55,0xff465673,0xff654838};
-    static final int[] light={0xffe3f3ec,0xffeceafa,0xfffaeae1,0xffe6edf0,0xffe8f1e6,0xffe5edfc,0xfff1e9fa,0xfffbe9ec,0xffe0f1fa,0xffeff2de,0xfff4e7f2,0xfff6eae4,0xffe3e7f2,0xffe2f2ea,0xffe7edf6,0xfff1e9e1};
+    static final String[] themes={"Emerald","Graphite","Ocean","Pearl","Gold","Ruby","Titanium","Amethyst","Rose Gold","Obsidian","Aurora","Sapphire","Copper","Arctic","Forest","Sunset"};
+    static final int[] accent={0xff00665b,0xff37444e,0xff11627f,0xffa8a3a1,0xffa77819,0xff96334d,0xff576472,0xff694593,0xffad726c,0xff34313e,0xff467e83,0xff264d8c,0xff934421,0xff82b4c5,0xff285b36,0xffa64a24};
+    static final int[] light={0xffe3f3ec,0xffe6edf0,0xffe0f1fa,0xfffff7f2,0xffffedc5,0xfffbe9ec,0xffe5e9ed,0xfff1e9fa,0xfffae5e2,0xffe7e3ed,0xffe0f5ed,0xffe5edfc,0xfffaeae1,0xffe8f8ff,0xffe8f1e6,0xffffe6d4};
     static final String[] motion={"Concentric rings","Voice waves","Orbit","Still"};
     static final String[] controls={"Round buttons","Full-width bars","Slide to act"};
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("appearance",0);}

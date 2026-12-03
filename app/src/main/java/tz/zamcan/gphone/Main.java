@@ -1,5 +1,4 @@
 package tz.zamcan.gphone;
-import com.zamcan.gphone.R;
 
 import android.Manifest.permission;
 import android.app.*;
@@ -22,7 +21,7 @@ import org.json.*;
 
 public class Main extends Surface {
     final String[] tabs={"Keypad","Recents","Contacts","G Dials","Favorites"};
-    String tab="Keypad", digits="",query="";
+    String tab="Recents", digits="",query="";
     EditText entry; ListView list; ArrayAdapter<Item> adapter;
     List<Item> items=new ArrayList<>(); int generation;
     final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -35,9 +34,10 @@ public class Main extends Surface {
     }
     public void onCreate(Bundle s){super.onCreate(s);prefs=getSharedPreferences("phone",0);sims=new SimDirectory(this);
         if(s!=null){sims.selected=s.getInt("subscription",-1);tab=s.getString("tab","Keypad");digits=s.getString("digits","");}
-        else if(getIntent().getData()!=null && "tel".equals(getIntent().getScheme()))digits=getIntent().getData().getSchemeSpecificPart();
+        else if(Intent.ACTION_DIAL.equals(getIntent().getAction())){tab="Keypad";if(getIntent().getData()!=null && "tel".equals(getIntent().getScheme()))digits=getIntent().getData().getSchemeSpecificPart();}
     }
     protected void onResume(){super.onResume();draw();}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(Intent.ACTION_DIAL.equals(intent.getAction())){tab="Keypad";query="";digits=intent.getData()!=null&&"tel".equals(intent.getScheme())?intent.getData().getSchemeSpecificPart():"";draw();}}
     protected void onPause(){sims.stop();super.onPause();}
     protected void onDestroy(){generation++;worker.shutdownNow();super.onDestroy();}
     protected void onSaveInstanceState(Bundle s){super.onSaveInstanceState(s);s.putInt("subscription",sims.selected);s.putString("tab",tab);s.putString("digits",digits);}
