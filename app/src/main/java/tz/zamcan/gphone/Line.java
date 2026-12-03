@@ -30,7 +30,8 @@ public class Line extends InCallService {
     public void onBringToForeground(boolean dialpad){startActivity(new Intent(this,Conversation.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("pad",dialpad));}
     void refresh(){if(screen!=null)screen.draw();Call c=current();NotificationManager nm=getSystemService(NotificationManager.class);if(c==null){nm.cancel(4);return;}
         boolean ringing=c.getState()==Call.STATE_RINGING;PendingIntent open=PendingIntent.getActivity(this,4,new Intent(this,Conversation.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b=new Notification.Builder(this,"calls").setSmallIcon(getApplicationInfo().icon).setContentTitle(name(c)).setContentText(ringing?"Incoming call · Tap to answer":"Tap for call controls").setCategory(Notification.CATEGORY_CALL).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true);
-        if(ringing)b.setFullScreenIntent(open,true);nm.notify(4,b.build());}
+        Notification.Builder b=new Notification.Builder(this,"calls").setSmallIcon(getApplicationInfo().icon).setContentTitle(name(c)).setContentText(ringing?"Incoming call · Tap to answer":"Tap for call controls").setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true);
+        if(ringing&&(Build.VERSION.SDK_INT<34||nm.canUseFullScreenIntent()))b.setFullScreenIntent(open,true);
+        try{nm.notify(4,b.build());}catch(SecurityException denied){/* Notification access may have been revoked; Telecom retains call state. */}}
     public void onDestroy(){for(Call c:calls)c.unregisterCallback(callback);calls.clear();refresh();service=null;super.onDestroy();}
 }

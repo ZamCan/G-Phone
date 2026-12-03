@@ -113,6 +113,10 @@ final class SimDirectory {
         body.addView(carrierCard,-1,-2);
         TextView heading=app.label(carrierName,21);heading.setTypeface(null,1);carrierCard.addView(heading);
         carrierCard.addView(app.label(slot(sim)+(iso.isEmpty()?"":" · "+region),14));
+        if(app.granted(Manifest.permission.READ_PHONE_NUMBERS)){
+            String number="";try{number=Build.VERSION.SDK_INT>=33?manager.getPhoneNumber(selected):sim.getNumber();}catch(RuntimeException ignored){}
+            carrierCard.addView(app.label(number==null||number.trim().isEmpty()?"Number unavailable from SIM":number,14));
+        }else app.button(carrierCard,"Show SIM phone number",()->app.ask(Manifest.permission.READ_PHONE_NUMBERS,42),false);
         TextView status=app.label("",15);status.setTextColor(app.teal);carrierCard.addView(status);
         observeNetwork(line,status);
         LinearLayout actions=app.row(body);app.button(actions,"Refresh",()->app.draw(),false);app.button(actions,"Add service",()->add(sim),false);
