@@ -136,14 +136,28 @@ public class Main extends Surface {
     public void onRequestPermissionsResult(int id,String[] p,int[] r){super.onRequestPermissionsResult(id,p,r);
         if(id==41){sims.afterPermission(granted(permission.CALL_PHONE));return;}
         if(id==1&&granted(permission.CALL_PHONE))call();else if(id==2&&granted(permission.READ_PHONE_STATE))choose(normalized());else draw();}
-    void settings(){boolean defaultPhone=getPackageName().equals(phone().getDefaultDialerPackage());
-        new AlertDialog.Builder(this).setTitle("Phone settings").setItems(new String[]{defaultPhone?"Default phone · G Phone":"Set as default phone","Incoming call notifications","App permissions","Export favorites","Import favorites","Appearance"},(d,i)->{
+    void settings(){
+        boolean defaultPhone=getPackageName().equals(phone().getDefaultDialerPackage());
+        ScrollView scroll=new ScrollView(this);LinearLayout content=column();content.setPadding(dp(16),dp(4),dp(16),dp(12));scroll.addView(content);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Phone settings").setView(scroll).setNegativeButton("Close",null).create();
+        TextView status=label(defaultPhone?"G Phone is your default phone":"Set G Phone as your default phone",17);status.setTextColor(teal);status.setTypeface(null,1);content.addView(status);
+        String[] titles={defaultPhone?"Default phone settings":"Set as default phone","Incoming call notifications","App permissions","Export favorites","Import favorites","Appearance"};
+        String[] subtitles={"Manage Android calling role","Ringing, lock screen and notification access","Contacts, calls and SIM access","Save a local copy of favorites","Restore favorites from a file","Keypad materials, caller themes and animations"};
+        int[] order={5,0,1,2,3,4};for(int i:order){
+            LinearLayout card=column();card.setPadding(dp(12),dp(9),dp(12),dp(9));card.setBackground(tile(0xff18262c,20));LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-1,-2);size.setMargins(0,dp(4),0,dp(4));content.addView(card,size);
+            TextView title=label(titles[i],17);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));card.addView(title);TextView detail=label(subtitles[i],13);detail.setTextColor(muted);card.addView(detail);
+            card.setFocusable(true);animatePress(card);card.setOnClickListener(v->{dialog.dismiss();settingAction(i,defaultPhone);});
+        }
+        dialog.show();
+    }
+    void settingAction(int i,boolean defaultPhone){
+        if(i==0&&defaultPhone){try{startActivity(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));}catch(RuntimeException e){toast("Default app settings unavailable");}return;}
             try{if(i==0&&!defaultPhone){Intent intent=Build.VERSION.SDK_INT>=29?getSystemService(RoleManager.class).createRequestRoleIntent(RoleManager.ROLE_DIALER):new Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME,getPackageName());startActivityForResult(intent,8);}
             if(i==1){if(Build.VERSION.SDK_INT>=33&&!granted(permission.POST_NOTIFICATIONS))ask(permission.POST_NOTIFICATIONS,5);else if(Build.VERSION.SDK_INT>=34&&!getSystemService(NotificationManager.class).canUseFullScreenIntent())startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,Uri.parse("package:"+getPackageName())));else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}
             if(i==5)startActivity(new Intent(this,Appearance.class));
             if(i==3)startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE,"GPhone-favorites.json"),10);
             if(i==4)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json"),11);
-            if(i==2)startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(RuntimeException e){toast("This setting is unavailable on this device");}}).show();}
+            if(i==2)startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(RuntimeException e){toast("This setting is unavailable on this device");} }
     protected void onActivityResult(int id,int result,Intent data){super.onActivityResult(id,result,data);if((id==10||id==11)&&result==RESULT_OK&&data!=null&&data.getData()!=null){
         Uri file=data.getData();worker.execute(()->{String message;
             try{if(id==10){try(OutputStream stream=getContentResolver().openOutputStream(file,"wt")){stream.write(new JSONObject(prefs.getAll()).toString().getBytes("UTF-8"));}message="Favorites exported";}
