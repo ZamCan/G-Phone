@@ -23,6 +23,7 @@ public class Main extends Surface {
     final String[] tabs={"Keypad","Recents","Contacts","G Dials","Favorites"};
     String tab="Recents", digits="",query="";
     TextView directorySummary;
+    Item detailItem;
     EditText entry; ListView list; ArrayAdapter<Item> adapter;
     List<Item> items=new ArrayList<>(); int generation;
     final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -38,7 +39,7 @@ public class Main extends Surface {
         else if(Intent.ACTION_DIAL.equals(getIntent().getAction())){tab="Keypad";if(getIntent().getData()!=null && "tel".equals(getIntent().getScheme()))digits=getIntent().getData().getSchemeSpecificPart();}
     }
     protected void onResume(){super.onResume();draw();}
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(Intent.ACTION_DIAL.equals(intent.getAction())){tab="Keypad";query="";digits=intent.getData()!=null&&"tel".equals(intent.getScheme())?intent.getData().getSchemeSpecificPart():"";draw();}}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(Intent.ACTION_DIAL.equals(intent.getAction())){detailItem=null;tab="Keypad";query="";digits=intent.getData()!=null&&"tel".equals(intent.getScheme())?intent.getData().getSchemeSpecificPart():"";draw();}}
     protected void onPause(){sims.stop();super.onPause();}
     protected void onDestroy(){generation++;worker.shutdownNow();super.onDestroy();}
     protected void onSaveInstanceState(Bundle s){super.onSaveInstanceState(s);s.putInt("subscription",sims.selected);s.putString("tab",tab);s.putString("digits",digits);}
@@ -46,6 +47,7 @@ public class Main extends Surface {
     boolean granted(String p){return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;}
     void ask(String p,int id){requestPermissions(new String[]{p},id);}
     void draw(){generation++;sims.detachNetwork();if(!tab.equals("G Dials"))sims.stop();page();
+        if(detailItem!=null){contactDetail(detailItem);return;}
         LinearLayout head=row(root);
         TextView brand=label("G Phone",24);brand.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));brand.setLetterSpacing(-.025f);
         android.graphics.drawable.Drawable mark=getDrawable(R.drawable.phone);
@@ -169,13 +171,14 @@ public class Main extends Surface {
                     TextView name=label("",17);name.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(name);
                     TextView info=label("",13);info.setMaxLines(2);info.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(info);
                     ImageView arrow=new ImageView(Main.this);arrow.setImageResource(android.R.drawable.ic_menu_call);arrow.setColorFilter(teal);arrow.setPadding(dp(10),dp(10),dp(10),dp(10));card.addView(arrow,new LinearLayout.LayoutParams(dp(42),dp(42)));
-                    arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    arrow.setFocusable(false);arrow.setBackground(tile(mix(0xff17252a,teal,.14f),24));
                 }
                 TextView avatar=(TextView)card.getChildAt(0);LinearLayout words=(LinearLayout)card.getChildAt(1);
                 String name=item.name.trim();String initial=name.isEmpty()?"?":new String(Character.toChars(name.codePointAt(0))).toUpperCase(Locale.ROOT);
                 avatar.setText(initial);int color=mix(0xff17272d,teal,.29f);avatar.setBackground(tile(color,24));avatar.setTextColor(ink);
                 ((TextView)words.getChildAt(0)).setText(item.name);TextView info=(TextView)words.getChildAt(1);info.setText(item.detail);info.setTextColor(item.detail.startsWith("Missed ·")||item.detail.startsWith("Rejected ·")?0xffffa0a8:muted);
-                card.setContentDescription(item.name+", "+item.detail);return card;
+                ImageView action=(ImageView)card.getChildAt(2);action.setContentDescription("Call "+item.name);action.setOnClickListener(v->callItem(item));
+                card.setContentDescription(item.name+", "+item.detail+". Open details");card.setOnClickListener(v->select(item));card.setOnLongClickListener(v->{select(item);return true;});return card;
             }
         };list.setAdapter(adapter);}
     void load(String t,List<Item> out)throws Exception{
@@ -185,7 +188,28 @@ public class Main extends Surface {
         try(Cursor c=getContentResolver().query(uri,cols,null,null,people?"display_name COLLATE LOCALIZED":"date DESC")){while(c!=null&&c.moveToNext()&&(people||out.size()<200)){
             String n=c.getString(1),name=c.getString(0);if(n==null||n.isEmpty())continue;String detail=n;if(!people){int type=c.getInt(3);String kind=type==1?"Incoming":type==2?"Outgoing":type==3?"Missed":type==5?"Rejected":"Call";detail=kind+" · "+android.text.format.DateUtils.getRelativeTimeSpanString(c.getLong(2))+" · "+n;long seconds=c.getLong(4);if(seconds>0)detail+=" · "+String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60);}
             out.add(new Item(name==null||name.isEmpty()?n:name,detail,n));}}}
-    void select(Item item){digits=item.number;tab="Keypad";query="";draw();}
+    void select(Item item){detailItem=item;draw();}
+    void callItem(Item item){digits=item.number;call();}
+    @Override public void onBackPressed(){if(detailItem!=null){detailItem=null;draw();}else super.onBackPressed();}
+    void backToDirectory(){detailItem=null;draw();}
+    void contactDetail(Item item){
+        LinearLayout header=row(root);Button back=button(header,"‹",this::backToDirectory,false);back.setContentDescription("Back to "+tab);back.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));TextView section=label(tab.equals("Recents")?"Call details":"Contact details",20);section.setTypeface(null,1);header.addView(section,new LinearLayout.LayoutParams(0,-2,1));
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout content=column();content.setPadding(dp(2),dp(16),dp(2),dp(12));scroll.addView(content);
+        LinearLayout identity=column();identity.setGravity(Gravity.CENTER);identity.setPadding(dp(14),dp(22),dp(14),dp(18));identity.setBackground(tile(mix(0xff14232a,teal,.10f),28));content.addView(identity,-1,-2);
+        FrameLayout portrait=new FrameLayout(this);identity.addView(portrait,new LinearLayout.LayoutParams(dp(100),dp(100)));
+        TextView initials=label("",42);initials.setGravity(Gravity.CENTER);initials.setTypeface(android.graphics.Typeface.create("sans-serif-light",0));String name=item.name.trim();initials.setText(name.isEmpty()?"?":new String(Character.toChars(name.codePointAt(0))).toUpperCase(Locale.ROOT));initials.setBackground(tile(mix(0xff1b3237,teal,.36f),50));portrait.addView(initials,new FrameLayout.LayoutParams(-1,-1));
+        ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setBackground(tile(0xff203638,50));image.setClipToOutline(true);image.setVisibility(View.GONE);portrait.addView(image,new FrameLayout.LayoutParams(-1,-1));
+        TextView title=label(item.name,29);title.setGravity(Gravity.CENTER);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));identity.addView(title);TextView number=label(item.number,17);number.setGravity(Gravity.CENTER);number.setTextColor(muted);number.setTextIsSelectable(true);identity.addView(number);
+        LinearLayout actions=row(content);actions.setPadding(0,dp(12),0,dp(12));Button dial=button(actions,"Call",()->callItem(item),true);icon(dial,android.R.drawable.ic_menu_call,0xff041911,24);Button sms=button(actions,"Message",()->{try{startActivity(new Intent(Intent.ACTION_SENDTO,Uri.fromParts("smsto",item.number,null)));}catch(RuntimeException e){toast("Messaging unavailable");}},false);icon(sms,android.R.drawable.ic_dialog_email,ink,24);Button edit=button(actions,"Keypad",()->{digits=item.number;tab="Keypad";query="";detailItem=null;draw();},false);icon(edit,android.R.drawable.ic_dialog_dialer,ink,24);for(int i=0;i<actions.getChildCount();i++)actions.getChildAt(i).getLayoutParams().height=dp(76);
+        boolean saved=prefs.contains(item.number);Button favorite=button(content,saved?"Remove from favorites":"Add to favorites",()->{if(prefs.contains(item.number)){prefs.edit().remove(item.number).apply();draw();}else{saveNamed(item.number,item.name);draw();}},false);favorite.setContentDescription(saved?"Remove favorite":"Add favorite");
+        Button copy=button(content,"Copy phone number",()->{getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Phone number",item.number));toast("Number copied");},false);
+        if(!item.detail.equals(item.number)){TextView activity=label("Selected call",18);activity.setTypeface(null,1);content.addView(activity);TextView event=label(item.detail,15);event.setPadding(dp(14),dp(14),dp(14),dp(14));event.setBackground(tile(0xff17242a,20));content.addView(event);}
+        TextView historyTitle=label("Recent activity",19);historyTitle.setTypeface(null,1);content.addView(historyTitle);LinearLayout history=column();content.addView(history);TextView pending=label(granted(permission.READ_CALL_LOG)?"Loading call history…":"Call history permission is not enabled.",14);pending.setTextColor(muted);history.addView(pending);
+        int token=generation;worker.execute(()->{android.graphics.Bitmap photo=null;List<String> events=new ArrayList<>();Uri contact=null;
+            if(granted(permission.READ_CONTACTS))try{Uri lookup=Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI,Uri.encode(item.number));try(Cursor c=getContentResolver().query(lookup,new String[]{ContactsContract.PhoneLookup._ID},null,null,null)){if(c!=null&&c.moveToFirst())contact=ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI,c.getLong(0));}if(contact!=null)try(InputStream stream=ContactsContract.Contacts.openContactPhotoInputStream(getContentResolver(),contact,false)){if(stream!=null)photo=android.graphics.BitmapFactory.decodeStream(stream);}}catch(Exception ignored){}
+            if(granted(permission.READ_CALL_LOG))try(Cursor c=getContentResolver().query(CallLog.Calls.CONTENT_URI,new String[]{"number","type","date","duration"},"number = ?",new String[]{item.number},"date DESC")){while(c!=null&&c.moveToNext()&&events.size()<12){int type=c.getInt(1);String kind=type==1?"Incoming":type==2?"Outgoing":type==3?"Missed":type==5?"Rejected":"Call";long duration=c.getLong(3);events.add(kind+" · "+android.text.format.DateUtils.getRelativeTimeSpanString(c.getLong(2))+(duration>0?" · "+String.format(Locale.ROOT,"%d:%02d",duration/60,duration%60):""));}}catch(Exception ignored){}
+            final android.graphics.Bitmap picture=photo;final Uri person=contact;runOnUiThread(()->{if(token!=generation||isDestroyed())return;if(picture!=null){image.setImageBitmap(picture);image.setVisibility(View.VISIBLE);initials.setVisibility(View.GONE);}if(person!=null)button(content,"View or edit saved contact",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,person));}catch(RuntimeException e){toast("Contact editor unavailable");}},false);history.removeAllViews();if(events.isEmpty()){TextView empty=label(granted(permission.READ_CALL_LOG)?"No matching recent calls":"Call history permission is not enabled.",14);empty.setTextColor(muted);history.addView(empty);}else for(String event:events){TextView e=label(event,15);e.setTextColor(event.startsWith("Missed")?0xffffa0a8:ink);e.setPadding(dp(12),dp(12),dp(12),dp(12));e.setBackground(tile(0xff17242a,16));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(3),0,dp(3));history.addView(e,lp);}});});
+    }
     void saveDialog(String n){LinearLayout form=column();EditText name=new EditText(this),number=new EditText(this);name.setHint("Name");number.setHint("Number or USSD");number.setInputType(3);number.setText(n);form.addView(name);form.addView(number);new AlertDialog.Builder(this).setTitle("Save favorite").setView(form).setPositiveButton("Save",(d,w)->saveNamed(number.getText().toString(),name.getText().toString())).setNegativeButton("Cancel",null).show();}
     void saveNamed(String num,String name){String n=PhoneNumberUtils.stripSeparators(num);if(n==null||!n.matches("[+0-9*#]{1,80}")||name.trim().isEmpty()){toast("Enter a name and valid number");return;}prefs.edit().putString(n,name.trim()).apply();toast("Saved "+name.trim());if(tab.equals("Favorites"))draw();}
 }
