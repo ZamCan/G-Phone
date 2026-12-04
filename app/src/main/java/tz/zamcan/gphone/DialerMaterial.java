@@ -47,12 +47,12 @@ final class DialerMaterial extends Drawable {
         paint.setShader(new LinearGradient(0,h*.08f,w,h*.35f,
             new int[]{colors[2],colors[0],colors[1]},null,Shader.TileMode.CLAMP));
         canvas.drawPath(sweep,paint);
-        if(colors==THEMES[1]) {
+        if(colors==THEMES[1] || colors[3]==THEMES[1][3]) {
             drawCrystal(canvas,w*.11f,h*.29f,w*.23f);
             drawCrystal(canvas,w*.92f,h*.32f,w*.28f);
             drawCrystal(canvas,w*.06f,h*.73f,w*.14f);
             drawCrystal(canvas,w*.95f,h*.81f,w*.16f);
-        } else if(colors==THEMES[3]) {
+        } else if(colors==THEMES[3] || colors[3]==THEMES[3][3]) {
             float sunX=w*.77f,sunY=h*.13f,sunRadius=w*.11f;
             paint.setShader(new RadialGradient(sunX,sunY,sunRadius*2,
                 new int[]{0xffffcf59,0xffff7633,0x00ff4100},null,Shader.TileMode.CLAMP));
@@ -90,17 +90,27 @@ final class DialerMaterial extends Drawable {
 
     private void drawKey(Canvas canvas,float w,float h) {
         int light=call?colors[3]:colors[2];
-        int mid=call?Surface.mix(light,colors[0],.58f):colors[1];
+        int mid=call?Surface.mix(light,colors[0],.50f):colors[1];
+        float round=Math.min(radius,Math.min(w,h)*.5f);
         RectF face=new RectF(1,1,w-1,h-1);
-        paint.setShader(new LinearGradient(0,0,w,h,new int[]{light,colors[0],light},null,Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(face,radius,radius,paint);
+        paint.setShader(new LinearGradient(0,0,w,h,new int[]{light,Surface.mix(mid,colors[0],.7f),light},new float[]{0,.53f,1},Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(face,round,round,paint);
         float inset=Math.max(2,h*.045f);
         face.inset(inset,inset);
+        float inner=Math.max(0,round-inset);
         paint.setShader(new LinearGradient(0,0,0,h,
-            new int[]{Surface.mix(mid,light,.50f),mid,colors[0],Surface.mix(mid,light,.35f)},
-            new float[]{0,.23f,.78f,1},Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(face,radius-inset,radius-inset,paint);
-        paint.setShader(null);
+            new int[]{Surface.mix(mid,light,.55f),mid,Surface.mix(mid,colors[0],.58f),colors[0],Surface.mix(mid,light,.3f)},
+            new float[]{0,.19f,.45f,.81f,1},Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(face,inner,inner,paint);
+        canvas.save();
+        Path clip=new Path();clip.addRoundRect(face,inner,inner,Path.Direction.CW);canvas.clipPath(clip);
+        paint.setShader(new RadialGradient(w*.28f,h*.04f,w*.74f,new int[]{0x55ffffff,0x12ffffff,0x00ffffff},new float[]{0,.35f,1},Shader.TileMode.CLAMP));
+        canvas.drawRect(face,paint);
+        paint.setShader(new LinearGradient(0,h*.72f,0,h,new int[]{0x00000000,0x66000000},null,Shader.TileMode.CLAMP));
+        canvas.drawRect(face,paint);
+        canvas.restore();
+        paint.setShader(null);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,h*.012f));
+        paint.setColor(0x35ffffff);canvas.drawRoundRect(face,inner,inner,paint);paint.setStyle(Paint.Style.FILL);paint.setColor(Color.WHITE);
     }
 
     @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
