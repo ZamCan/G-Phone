@@ -24,6 +24,7 @@ public class Main extends Surface {
     String tab="Recents", digits="",query="";
     TextView directorySummary;
     Item detailItem;
+    String recentFilter="All"; LinearLayout recentFilters;
     EditText entry; ListView list; ArrayAdapter<Item> adapter;
     List<Item> items=new ArrayList<>(); int generation;
     final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -167,13 +168,16 @@ public class Main extends Surface {
     void directory(LinearLayout body){String pageName=tab;String perm=tab.equals("Recents")?permission.READ_CALL_LOG:tab.equals("Contacts")?permission.READ_CONTACTS:null;
         if(perm!=null&&!granted(perm)){body.addView(label(tab.equals("Contacts")?"Allow contacts access to find and call people.":"Set G Phone as your default phone and allow call history access.",16));button(body,"Allow access",()->ask(perm,3),true);if(tab.equals("Recents"))button(body,"Default phone settings",()->settings(),false);return;}
         EditText search=new EditText(this);search.setSingleLine();search.setHint("Search "+tab.toLowerCase(Locale.ROOT));search.setText(query);input(search);search.setBackground(tile(0xff17242a,24));search.setPadding(dp(18),0,dp(18),0);body.addView(search,new LinearLayout.LayoutParams(-1,dp(52)));
+        if(tab.equals("Recents")){recentFilters=row(body);recentFilters.setPadding(0,dp(8),0,dp(4));recentChips();}
         directorySummary=label("Loading…",13);directorySummary.setTextColor(muted);directorySummary.setLetterSpacing(.035f);body.addView(directorySummary);
         if(tab.equals("Favorites"))button(body,"Add number or service code",()->saveDialog(""),false);
+        if(tab.equals("Contacts"))button(body,"Add contact",()->{try{startActivity(new Intent(Intent.ACTION_INSERT,ContactsContract.Contacts.CONTENT_URI));}catch(RuntimeException e){toast("Contact editor unavailable");}},false);
         list=new ListView(this);list.setDivider(null);list.setDividerHeight(dp(6));list.setClipToPadding(false);list.setPadding(0,dp(4),0,dp(8));body.addView(list,new LinearLayout.LayoutParams(-1,0,1));TextView empty=label("No entries to display",16);empty.setGravity(Gravity.CENTER);body.addView(empty);list.setEmptyView(empty);items=new ArrayList<>();filter();
         watch(search,s->{query=s;filter();});
         list.setOnItemClickListener((a,v,i,id)->select(adapter.getItem(i)));list.setOnItemLongClickListener((a,v,i,id)->{Item x=adapter.getItem(i);if(pageName.equals("Favorites"))new AlertDialog.Builder(this).setMessage("Remove "+x.name+" from favorites?").setPositiveButton("Remove",(d,w)->{prefs.edit().remove(x.number).apply();draw();}).setNegativeButton("Cancel",null).show();else saveNamed(x.number,x.name);return true;});
         final int token=generation;worker.execute(()->{List<Item> loaded=new ArrayList<>();String error=null;try{load(pageName,loaded);}catch(Exception e){error="Unable to read this list";}final String msg=error;runOnUiThread(()->{if(token!=generation)return;items=loaded;filter();if(msg!=null)toast(msg);});});}
-    void filter(){List<Item> found=new ArrayList<>();String q=query.toLowerCase(Locale.ROOT);for(Item i:items)if((i.name+" "+i.detail+" "+i.number).toLowerCase(Locale.ROOT).contains(q))found.add(i);
+    void recentChips(){recentFilters.removeAllViews();for(String kind:new String[]{"All","Missed","Incoming","Outgoing"}){Button b=button(recentFilters,kind,()->{recentFilter=kind;recentChips();filter();},kind.equals(recentFilter));b.setTextSize(12);b.setElevation(0);b.getLayoutParams().height=dp(44);}}
+    void filter(){List<Item> found=new ArrayList<>();String q=query.toLowerCase(Locale.ROOT);for(Item i:items)if((!tab.equals("Recents")||recentFilter.equals("All")||i.detail.startsWith(recentFilter+" ·"))&&(i.name+" "+i.detail+" "+i.number).toLowerCase(Locale.ROOT).contains(q))found.add(i);
         directorySummary.setText(found.size()+" "+(tab.equals("Recents")?"calls":tab.equals("Contacts")?"contacts":"favorites")+(query.isEmpty()?"":" found"));
         adapter=new ArrayAdapter<Item>(this,android.R.layout.simple_list_item_1,found){
             @Override public View getView(int position,View recycled,android.view.ViewGroup parent){
