@@ -18,8 +18,8 @@ public class Appearance extends Surface {
         options.addView(new CallPortrait(this,null,"",ringing,true),-1,dp(152));
         CallActions.add(this,options,ringing,()->toast("Answer preview"),()->toast(ringing?"Decline preview":"End call preview"));
         choice(options,"Keypad material","dialMaterial",DialerMaterial.NAMES);
-        choice(options,"Dialer palette","dialTheme",Style.themes);
-        choice(options,ringing?"Ringing palette":"Calling palette",ringing?"ringTheme":"callTheme",Style.themes);
+        palette(options,"Dialer palette","dialTheme");
+        palette(options,ringing?"Ringing palette":"Calling palette",ringing?"ringTheme":"callTheme");
         choice(options,"Animation",ringing?"ringMotion":"callMotion",Style.motion);
         choice(options,"Call controls","controlStyle",Style.controls);
         button(options,"Default caller picture",()->picture("all"),false);
@@ -27,6 +27,26 @@ public class Appearance extends Surface {
             Intent pick=new Intent(Intent.ACTION_PICK,android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
             try{startActivityForResult(pick,22);}catch(ActivityNotFoundException e){toast("Contact picker unavailable");}
         },false);
+    }
+    void palette(LinearLayout group,String title,String key){
+        int current=Style.get(this,key,Style.themes.length);
+        TextView header=label(title+" · "+Style.themes[current],17);header.setTypeface(null,1);group.addView(header);
+        for(int i=0;i<Style.themes.length;i+=4){
+            LinearLayout line=row(group);
+            for(int j=i;j<Math.min(i+4,Style.themes.length);j++){
+                final int index=j;
+                LinearLayout item=column();item.setGravity(Gravity.CENTER);item.setPadding(dp(2),dp(6),dp(2),dp(6));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));line.addView(item,lp);
+                item.setBackground(tile(index==current?mix(0xff172429,Style.accent[index],.48f):0xff172429,16));
+                TextView swatch=label(index==current?"✓":"",18);swatch.setGravity(Gravity.CENTER);swatch.setTextColor(0xff101820);
+                GradientDrawable color=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Style.light[index],Style.accent[index]});
+                color.setCornerRadius(dp(30));color.setStroke(dp(index==current?2:1),index==current?white:Style.light[index]);
+                swatch.setBackground(color);item.addView(swatch,new LinearLayout.LayoutParams(dp(38),dp(38)));
+                TextView name=label(Style.themes[index],11);name.setGravity(Gravity.CENTER);name.setPadding(0,dp(5),0,0);item.addView(name);
+                item.setContentDescription(Style.themes[index]+(index==current?", selected":""));item.setFocusable(true);item.setSelected(index==current);
+                animatePress(item);item.setOnClickListener(v->{Style.prefs(this).edit().putInt(key,index).apply();draw();});
+            }
+        }
     }
     void choice(LinearLayout group,String label,String key,String[] names){
         int value=Style.get(this,key,names.length);button(group,label+"  ·  "+names[value],()->new AlertDialog.Builder(this).setTitle(label)
